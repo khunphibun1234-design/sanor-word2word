@@ -24,6 +24,10 @@ import { turn as turnDef } from '../missions/map01-canteen/interaction';
 import { LocalPassAndPlayAdapter, type JoinError, type PairRoomService } from '../pair/pairRoom';
 import { word, type WordId } from '../missions/map01-canteen/content';
 import { XP } from '../rewards/xp';
+import * as S from '../assessment/speakingEvidence';
+import { defaultAudioStore, type AudioStore } from '../audio/audioStore';
+import { buildReport, reportFileName, type LearnerReport } from '../report/report';
+import { readRecordingApproval } from '../assessment/recordingApproval';
 import { clearBackup, createInitialState, loadState, saveState, STATE_KEY, type KeyValueStore, type LoadResult } from '../storage/persist';
 import { navigate, screenFromHash, SCREEN_META, STAGE_SCREEN, type NavError, type ScreenId } from './screens';
 
@@ -106,6 +110,20 @@ export interface AppStore {
   /** Start (or resume) a review of the words due today. False when nothing is due. */
   startReview(): boolean;
   closeReview(): void;
+  // Speaking evidence and Learning Report (Phase 08)
+  /** The learner's recording choice. Refusing deletes any recording; every other route stays open (spec §20.3 scenario 9). */
+  /** The teacher has turned recording on for this device (Gate 08, option C). Read fresh each time. */
+  recordingApproved(): boolean;
+  /** 'granted' is ignored unless recording is approved on this device; 'refused' always works (and deletes recordings). */
+  setRecordingConsent(choice: 'granted' | 'refused'): Promise<void>;
+  /** Add evidence. A recording is saved to this device's audio store only, never uploaded. Returns the errors, or [] when saved. */
+  addSpeakingEvidence(input: S.EvidenceInput, recording?: Blob): Promise<S.EvidenceError[]>;
+  deleteSpeakingEvidence(evidenceId: string): Promise<void>;
+  /** Play back the learner's own recording (this device only). */
+  loadRecording(evidenceId: string): Promise<Blob | null>;
+  setShowNameToTeacher(show: boolean): void;
+  /** The learner's report as an export file for their teacher (D4). Records that it was exported. */
+  exportReport(): { report: LearnerReport; json: string; fileName: string } | null;
   /** Read-only access to the local evidence log (tests, teacher export later). */
   evidence: EvidenceRecorder;
 }
@@ -120,6 +138,8 @@ export function describeNavError(e: NavError): string {
       return `${STAGE_META[e.stage].label} is locked. Finish the earlier stages first.`;
     case 'NEEDS_LEARNER':
       return 'Please start your profile first.';
+    case 'STAGE_NOT_DONE':
+      return `${SCREEN_META[e.screen].title} opens after you finish ${STAGE_META[e.stage].label}.`;
     case 'MAP_NOT_COMPLETED':
       return 'The Learning Summary opens when you finish Map 01.';
     case 'UNKNOWN_SCREEN':
@@ -147,7 +167,7 @@ let noticeSeq = 0;
 /** Pair mode. Only the local pass-and-play adapter exists until real-time pairing is authorised (spec §8.1, D7). */
 const pairService: PairRoomService = new LocalPassAndPlayAdapter();
 
-export const createAppStore = (storage: KeyValueStore | null = browserStore()) =>
+export const createAppStore = (storage: KeyValueStore | null = browserStore(), audio: AudioStore = defaultAudioStore()) =>
   create<AppStore>()((set, get) => {
     const commit = (data: AppState) => {
       set({ data });
@@ -285,6 +305,7 @@ export const createAppStore = (storage: KeyValueStore | null = browserStore()) =
 
       eraseAllData() {
         evidence.clear();
+        void audio.clear().catch(() => undefined);
         if (storage) {
           storage.removeItem(STATE_KEY);
           clearBackup(storage);
@@ -466,6 +487,86 @@ export const createAppStore = (storage: KeyValueStore | null = browserStore()) =
         const round = data.review.sessionStep.round + 1;
         commit({ ...data, review: { ...data.review, session: R.createReviewSet(data.learner.learnerId, due, round), sessionStep: { round } } });
         return true;
+      },
+
+      recordingApproved() {
+        return readRecordingApproval(storage) !== null;
+      },
+
+      async setRecordingConsent(choice) {
+        const data = get().data;
+        if (!data.learner) return;
+        if (choice === 'granted' && !readRecordingApproval(storage)) return;
+        const at = new Date().toISOString();
+        const r = S.setConsent(data.speaking, choice, at);
+        for (const ref of r.audioRefs) await audio.delete(ref).catch(() => undefined);
+        record('recording_consent_changed', 'interact', { choice, recordingsDeleted: r.audioRefs.length });
+        if (r.audioRefs.length) record('speaking_evidence_deleted', 'interact', { mode: 'optional_audio', reason: 'consent-refused', count: r.audioRefs.length });
+        commit({ ...get().data, speaking: r.state });
+      },
+
+      async addSpeakingEvidence(input, recording) {
+        const data = get().data;
+        if (!data.learner || !data.session) return ['NOT_READY'];
+        const errors = S.checkEvidence(data.speaking, !!data.cycle.completed.interact, input);
+        if (input.mode === 'optional_audio' && !readRecordingApproval(storage)) errors.push('NOT_APPROVED');
+        if (input.mode === 'optional_audio' && !recording) errors.push('NO_RECORDING');
+        if (errors.length) return [...new Set(errors)];
+        const evidenceId = crypto.randomUUID();
+        const at = new Date().toISOString();
+        const before = S.activeRecording(data.speaking);
+        if (input.mode === 'optional_audio' && recording) {
+          try {
+            await audio.put(`local:${evidenceId}`, recording);
+          } catch {
+            return ['NO_RECORDING'];
+          }
+          // Re-record: the previous recording is removed from the device.
+          if (before?.localOrRemoteReference) await audio.delete(before.localOrRemoteReference).catch(() => undefined);
+        }
+        const fresh = get().data;
+        const speaking = S.addEvidence(fresh.speaking, { evidenceId, learnerId: data.learner.learnerId, sessionId: data.session.sessionId }, input, at);
+        const ev = speaking.evidence.at(-1)!;
+        if (before && input.mode === 'optional_audio') record('speaking_evidence_deleted', 'interact', { mode: 'optional_audio', reason: 're-record', count: 1 });
+        record('speaking_evidence_added', 'interact', {
+          evidenceId,
+          mode: ev.mode,
+          consentStatus: ev.consentStatus,
+          durationSeconds: ev.durationSeconds,
+          peerChecks: ev.peerChecks.length,
+          selfConfirmed: ev.selfConfirmed,
+          stored: ev.localOrRemoteReference ? 'device' : 'none',
+        });
+        commit({ ...fresh, speaking });
+        return [];
+      },
+
+      async deleteSpeakingEvidence(evidenceId) {
+        const data = get().data;
+        const r = S.deleteEvidence(data.speaking, evidenceId, new Date().toISOString());
+        if (r.state === data.speaking) return;
+        if (r.audioRef) await audio.delete(r.audioRef).catch(() => undefined);
+        const mode = data.speaking.evidence.find((x) => x.evidenceId === evidenceId)!.mode;
+        record('speaking_evidence_deleted', 'interact', { evidenceId, mode, reason: 'learner', count: 1 });
+        commit({ ...get().data, speaking: r.state });
+      },
+
+      async loadRecording(evidenceId) {
+        const ev = S.activeEvidence(get().data.speaking).find((x) => x.evidenceId === evidenceId);
+        return ev?.localOrRemoteReference ? audio.get(ev.localOrRemoteReference).catch(() => null) : null;
+      },
+
+      setShowNameToTeacher(show) {
+        const data = get().data;
+        commit({ ...data, speaking: { ...data.speaking, showNameToTeacher: show } });
+      },
+
+      exportReport() {
+        const data = get().data;
+        const report = buildReport(data);
+        if (!report) return null;
+        record('learning_report_exported', data.cycle.current, { mapCompleted: report.progress.mapCompleted, nameIncluded: report.displayName !== null });
+        return { report, json: JSON.stringify(report, null, 2), fileName: reportFileName(report) };
       },
 
       closeReview() {

@@ -6,8 +6,9 @@ const fresh = { hasLearner: true, cycle: initialCycle() };
 
 describe('screen navigation locks', () => {
   it('defines all 16 required screens (spec §6.1) plus the review queue (§10.2)', () => {
-    expect(SCREENS).toHaveLength(17);
+    expect(SCREENS).toHaveLength(18);
     expect(SCREENS).toContain('review');
+    expect(SCREENS).toContain('speaking');
     for (const s of SCREENS) expect(SCREEN_META[s].title.length).toBeGreaterThan(0);
   });
 
@@ -39,6 +40,20 @@ describe('screen navigation locks', () => {
 
   it('keeps the Learning Summary closed until the map is completed', () => {
     expect(navigate(fresh, 'summary')).toMatchObject({ ok: false, error: { code: 'MAP_NOT_COMPLETED' } });
+  });
+
+  it('opens Speaking evidence only after Interact is complete, not when it is merely reachable', () => {
+    let c = initialCycle();
+    for (const st of ['encounter', 'notice', 'retrieve', 'build', 'personalise'] as const) {
+      const r = completeStage(c, st, 'evt', '2026-12-15T08:00:00.000Z');
+      if (!r.ok) throw new Error();
+      c = r.state;
+    }
+    expect(navigate({ hasLearner: true, cycle: c }, 'pairRoom')).toEqual({ ok: true, screen: 'pairRoom' });
+    expect(navigate({ hasLearner: true, cycle: c }, 'speaking')).toMatchObject({ ok: false, error: { code: 'STAGE_NOT_DONE', stage: 'interact' } });
+    const done = completeStage(c, 'interact', 'evt', '2026-12-15T08:00:00.000Z');
+    if (!done.ok) throw new Error();
+    expect(navigate({ hasLearner: true, cycle: done.state }, 'speaking')).toEqual({ ok: true, screen: 'speaking' });
   });
 
   it('lets anyone open the teacher dashboard (it is not a learning stage)', () => {

@@ -1,16 +1,19 @@
-import { useEffect, useLayoutEffect } from 'react';
+import { lazy, Suspense, useEffect, useLayoutEffect } from 'react';
 import { AppCrash, ErrorBoundary, Loading } from '../components/ErrorBoundary';
 import { Toast } from '../components/Toast';
 import { BRAND } from '../data/brand';
 import type { Settings } from '../data/schemas';
 import { Briefing } from '../screens/Briefing';
 import { GameShell } from '../screens/GameShell';
-import { PhasePlaceholder } from '../screens/PhasePlaceholder';
+import { ReportScreen } from '../screens/report/ReportScreen';
 import { ResetOffered } from '../screens/ResetOffered';
 import { Splash } from '../screens/Splash';
 import { Welcome } from '../screens/Welcome';
 import { SCREEN_META } from './screens';
 import { useApp } from './store';
+
+/** Teachers only: loaded on demand so learners never download it. */
+const TeacherDashboard = lazy(() => import('../screens/teacher/TeacherDashboard').then((m) => ({ default: m.TeacherDashboard })));
 
 /** Reflect accessibility settings on <html> so CSS tokens can react. */
 function useRootSettings(s: Settings) {
@@ -81,8 +84,14 @@ export function App() {
         body = <Briefing onEnter={app.acknowledgeBriefing} />;
         break;
       case 'teacher':
+        body = (
+          <Suspense fallback={<Loading label="Loading the Teacher Dashboard…" />}>
+            <TeacherDashboard onBack={toGame} backLabel={data.learner ? 'Back to the game' : 'Back to start'} />
+          </Suspense>
+        );
+        break;
       case 'report':
-        body = <PhasePlaceholder meta={SCREEN_META[screen]} onBack={toGame} backLabel={data.learner ? 'Back to the game' : 'Back to start'} />;
+        body = <ReportScreen onBack={toGame} onSpeaking={data.cycle.completed.interact ? () => app.go('speaking') : null} />;
         break;
       default:
         inGame = true;

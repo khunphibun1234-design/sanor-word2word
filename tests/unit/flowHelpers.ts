@@ -80,3 +80,26 @@ export async function atInteract() {
   return ctx;
 }
 
+export const LEVELS = { cd0: 'can', cd1: 'can', cd2: 'with-help', cd3: 'not-yet', cd4: 'can', cd5: 'with-help' } as const;
+
+export async function atTransfer() {
+  const ctx = await atInteract();
+  const s = ctx.app.getState();
+  s.joinPairRoom(ctx.app.getState().data.pair.room!.visibleCode);
+  playRound(ctx.app);
+  s.swapRoles();
+  playRound(ctx.app);
+  expect(ctx.app.getState().data.cycle.current).toBe('transfer');
+  return ctx;
+}
+
+export function finishTransfer(app: App, partner: 'trusted-friend' | 'classroom' = 'trusted-friend') {
+  const s = app.getState();
+  s.transferPartner(partner);
+  s.transferDetail('place', 'night-market');
+  s.transferDetail('food', 'fried-rice');
+  if (partner === 'classroom') s.transferDetail('drink', 'iced-tea');
+  expect(s.transferPlan()).toEqual([]);
+  expect(s.transferEvidence({ functionsDone: ['greet', 'ask-first', 'order-food', 'ask-price', 'pay-thank'], partnerConfirmed: true })).toEqual([]);
+  expect(s.submitReflection(LEVELS, null)).toEqual([]);
+}

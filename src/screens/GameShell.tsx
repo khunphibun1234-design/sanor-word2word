@@ -29,6 +29,7 @@ import { InteractScreen } from './interact/InteractScreen';
 import { PhasePlaceholder } from './PhasePlaceholder';
 import { TransferScreen } from './transfer/TransferScreen';
 import { SummaryScreen } from './summary/SummaryScreen';
+import { SpeakingScreen } from './speaking/SpeakingScreen';
 import { ReviewScreen } from './review/ReviewScreen';
 import { dueWords } from '../learning/review/scheduler';
 
@@ -62,6 +63,7 @@ export function GameShell({ screen, data, onSelectStage, onGo, onSettings, onEra
   const isTransfer = screen === 'transferChallenge';
   const isSummary = screen === 'summary';
   const isReview = screen === 'review';
+  const isSpeaking = screen === 'speaking';
   const due = dueWords(data.review.words, new Date()).length;
   // The queue comes first (what is due, and when); an unfinished session resumes there.
   const openReview = () => onGo('review');
@@ -107,9 +109,11 @@ export function GameShell({ screen, data, onSelectStage, onGo, onSettings, onEra
         ) : isTransfer ? (
           <TransferScreen onSummary={() => onGo('summary')} onReview={openReview} onLater={() => onGo('explore')} />
         ) : isSummary ? (
-          <SummaryScreen onReview={openReview} onBack={() => onGo('explore')} />
+          <SummaryScreen onReview={openReview} onBack={() => onGo('explore')} onSpeaking={() => onGo('speaking')} onReport={() => onGo('report')} />
         ) : isReview ? (
           <ReviewScreen onBack={() => onGo('explore')} />
+        ) : isSpeaking ? (
+          <SpeakingScreen onReport={() => onGo('report')} onBack={() => onGo(data.cycle.mapCompleted ? 'summary' : 'explore')} />
         ) : (
           <PhasePlaceholder meta={SCREEN_META[screen]} onBack={() => onGo('explore')} backLabel="Back to the canteen" dark />
         )}
@@ -187,6 +191,14 @@ export function GameShell({ screen, data, onSelectStage, onGo, onSettings, onEra
           setMenuOpen(false);
           onGo('report');
         }}
+        onSpeaking={
+          data.cycle.completed.interact
+            ? () => {
+                setMenuOpen(false);
+                onGo('speaking');
+              }
+            : null
+        }
         onTeacher={() => {
           setMenuOpen(false);
           onGo('teacher');

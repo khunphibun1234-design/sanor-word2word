@@ -1,21 +1,22 @@
-# Architecture (as implemented at Phase 07)
+# Architecture (as implemented at Phase 08)
 
 Status words: **implemented** = code exists and is tested; **specified** = designed in `PHASE-01-GAP-ANALYSIS.md`, not built.
 
 ## Layers
 
-| Layer (spec §15.2) | Status (Phase 04) | Where |
+| Layer (spec §15.2) | Status (Phase 08) | Where |
 |---|---|---|
 | Presentation: Student UI | Implemented: shell, Encounter clue cards, Notice word cards | `src/screens/`, `src/components/` |
 | Presentation: 3D World | Implemented; object selection opens Encounter clues | `src/game3d/` |
-| Presentation: Teacher Dashboard | Specified (Phase 08); entry `#teacher` works | placeholder |
+| Presentation: Teacher Dashboard | Implemented (lazy-loaded chunk; local PIN; same device + imported learner files, D4) | `screens/teacher/TeacherDashboard.tsx`, `teacher/teacherStore.ts` |
 | Application: Learning Cycle Controller | Implemented (order + locks); completion rules for Encounter and Notice; later stages in Phases 05–07 | `learning/cycle/wordLinkLife.ts`, `learning/encounter/`, `learning/vocabulary/`, `app/store.ts` |
 | Application: screen/boot machines | Implemented | `app/screens.ts`, `app/store.ts` |
 | Domain: content lock, vocabulary exposure | Implemented | `missions/map01-canteen/content.ts`, `learning/vocabulary/exposure.ts` |
 | Domain: sentence tasks, mission rules | Implemented (Phases 05–06) | `learning/build/`, `learning/mission/`, `learning/personalise/`, `missions/map01-canteen/interaction.ts` |
 | Domain: pair rooms | Implemented locally behind an interface; real-time adapter is a refusing stub | `pair/pairRoom.ts` |
 | Domain: transfer, reflection, spaced review | Implemented (Phase 07) | `learning/transfer/`, `learning/review/scheduler.ts`, `missions/map01-canteen/transfer.ts` |
-| Domain: teacher assessment | Specified (Phase 08) | — |
+| Domain: speaking evidence, rubric, learner report, teacher roster | Implemented (Phase 08) | `assessment/` (rubric, speakingEvidence, recorderMachine), `report/report.ts`, `teacher/dashboard.ts` |
+| Infrastructure: on-device audio store | Implemented (IndexedDB `sanor-word2world-audio`, memory fallback for tests); never uploaded | `audio/audioStore.ts` |
 | Evidence: event contract + local log | Implemented | `evidence/eventContract.ts`, `evidence/recorder.ts` |
 | Audio: recorded clip → en-GB speech → transcript | Implemented (no recordings yet) | `audio/audio.ts`, `audio/useAudio.ts` |
 | Infrastructure: local storage | Implemented (versioned, migrations, safe reset) | `storage/persist.ts` |
@@ -48,7 +49,7 @@ There is no URL router. On load and on `hashchange`, only `#teacher` is honoured
 
 ## Stored data
 
-Key `sanor-word2world:state`, `schemaVersion` (now 4), validated with Zod on every load:
+Key `sanor-word2world:state`, `schemaVersion` (now 6), validated with Zod on every load:
 `learner` (LearnerProfile), `session` (LearningSession), `briefingAcknowledged`, `cycle`, `rewards` (XP/stars/badges, motivation only), `settings`.
 Schema v2 (Phase 04) adds `encounter.clues` (per word: viewedAt, prediction, predictedAt) and `vocabulary` (spec §13 VocabularyProgress per word, created only when a card is opened). `MIGRATIONS[1]` upgrades v1 data from Phases 02–03 without inventing progress.
 Schema v3 (Phase 05) adds `retrieve` (the stored set, per-item records with every attempt), `build` (queue, per-task records, word-bank order), `responses` (spec §13 ActivityResponse, max 600) and three mastery dimensions on VocabularyProgress. `MIGRATIONS[2]` sets them empty/false.
@@ -130,3 +131,15 @@ A stage is completed only through `completeIfReady` in the store, which records 
 - `learning/vocabulary/exposure.ts`: `DIMENSIONS` + `dimensionsOf`, `recordInteractionUse`, `recordTransferUse`, `recordRetention`.
 - Store: `transferPartner`, `transferDetail`, `transferPlan`, `transferShowSentences`, `transferEvidence`, `submitReflection`, `startReview`, `closeReview`; retrieval actions take `which: 'retrieve' | 'review'`.
 - UI: `screens/transfer/TransferScreen.tsx` (partner → details → talk card → evidence → reflection → map complete), `screens/review/ReviewScreen.tsx` (queue → session → done), `screens/summary/SummaryScreen.tsx` (dimension table, Can-do answers, review plan). The map sheet shows a review banner when words are due.
+
+## Speaking evidence, report and Teacher Dashboard (Phase 08)
+
+- Schema v6 adds `speaking` (`recordingConsent` not-asked/granted/refused, `consentAt`, `evidence[]` max 10, `showNameToTeacher`). `MIGRATIONS[5]` sets it empty. Audio blobs are **not** in this state: they live in IndexedDB under `local:<evidenceId>`; the state holds only the reference.
+- `assessment/speakingEvidence.ts` (pure): `checkEvidence`, `addEvidence` (a new recording marks the previous one deleted), `deleteEvidence`, `setConsent` (refusal deletes all recordings and returns their references so the store can remove the blobs).
+- `assessment/recorderMachine.ts` (pure reducer): `explain → requesting → recording → recorded → saved`, `denied`; auto-stop at 60 s. `SpeakingScreen.tsx` connects it to `getUserMedia` + `MediaRecorder`.
+- `assessment/rubric.ts`: 4 dimensions × levels 1–4 = /16; `checkScores`, `totalOf`, `meetsCriterion`.
+- `report/report.ts`: `buildReport(state)` → strict Zod `LearnerReport` (numbers, ids, yes/no); `parseReportFile` (≤ 64 KB; TOO_LARGE / NOT_JSON / NOT_A_REPORT / INVALID). `ReportView.tsx` renders the same object for the learner, for one learner in the dashboard and for print.
+- `teacher/dashboard.ts` (pure): roster (`upsertReport` keeps scores and notes, ignores older files, max 200), `saveAssessment` (first, then latest), `speakingStatus`, `supportReasons`, filters, CSV (BOM, CRLF, formula guard), PIN hash and lock, `loadTeacher`/`saveTeacher` under `sanor-word2world:teacher` (separate from learner data).
+- Screen `speaking` (18 screens) is gated by the new gate kind `completed` (Interact done), error `STAGE_NOT_DONE`.
+- XP, stage completion and the speaking score never read each other: evidence gives no XP and completes no stage; the rubric is only in the teacher store.
+

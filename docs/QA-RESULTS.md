@@ -2,6 +2,62 @@
 
 Every row records what was actually run. "Emulated" means Chromium with a phone-sized viewport, touch and a mobile user agent. **It is not a real device.**
 
+## Phase 08 (build 0.8.0, content map01-c0.2 + speaking evidence, 2026-12-15)
+
+Environment: as Phase 07. All "phones" are emulated. Recording was tested only with **Chromium's fake microphone** (`--use-fake-device-for-media-stream`): no real voice was recorded, and **iOS Safari's MediaRecorder was not tested**. **No real teacher has used the dashboard and no real learner has been scored.** The rubric scores in the tests are test inputs, not results.
+
+| Check | Command | Result |
+|---|---|---|
+| Type check (strict) | `npm run typecheck` | Pass, 0 errors |
+| Unit + integration | `npm test` | **245 passed, 0 failed** (28 files; 35 new in `assessment`, `dashboard`, `speakingFlow`, incl. 2 for the Gate 08 option C recording approval) |
+| Production build | `npm run build` | Pass. App shell JS 164.8 KB gzip (+14.0 KB for speaking evidence and the report); Teacher Dashboard is a separate lazy chunk of 6.9 KB gzip; 3D chunk unchanged 249.1 KB gzip; CSS 8.9 KB gzip |
+| End-to-end | `npm run verify` | **450 passed, 0 failed, 30 skipped** (6 viewports). New `speaking.spec.ts` (7 tests) and `teacher.spec.ts` (5 tests): 72/72. The option C test repeated 3×: 18/18. `speaking`, `teacher` and `navigation` specs repeated 3× on all viewports: **378/378** (after fix 7 below) |
+| axe-core WCAG 2.1 A/AA | Speaking evidence (3 ways, consent, recorder, list), Learning Report, teacher PIN setup, dashboard with table and filters, learner panel with rubric and errors (all 6 viewports) | 0 violations |
+| Print | `page.pdf` A4 on desktop Chromium | Learner report = **1 page**; class list and single-learner print render only the print area |
+| Manual visual review | 320×568 and 1280×800 screenshots of every new screen (scratch script); horizontal overflow measured | Issues found and fixed (below); 0 console errors |
+
+Skipped tests (30): unchanged from Phase 05.
+
+### What the Phase 08 tests prove
+
+| Rule (PROMPT 08 / spec) | Test |
+|---|---|
+| Three ways to give speaking evidence: teacher observation, peer checklist, optional recording; the map can be finished **without recording** (scenario 9) | Unit `speakingFlow.test.ts`; E2E `speaking.spec.ts` (refuse recording → complete the map) |
+| Recording is off until the teacher turns it on for the device (Gate 08, option C); then one Yes from the learner; the store refuses recordings without approval | Unit `speakingFlow.test.ts`; E2E (off → teacher PIN → switch on → one-tap Yes → recorder) |
+| Recording only after an explicit Yes; refusing or withdrawing consent deletes every recording | Unit (`setConsent`); E2E (withdraw → list empty, IndexedDB empty) |
+| Max 60 s (auto-stop); listen, re-record (new one replaces the old) and delete with confirmation | Unit `recorderMachine` (tick to 60 s, start again from *saved*); E2E with fake mic |
+| **Never uploaded**: no network request leaves the page during recording, saving and playback (local `blob:` playback excluded) | E2E (request listener) |
+| Blocked microphone → clear message and the other two ways | E2E (permission denied) |
+| Peer checklist needs ≥ 2 of 4 items and the learner's own confirmation; errors are focused | Unit; E2E |
+| XP, mission completion and the speaking score are separate: no XP for evidence; the report and dashboard say **"Speaking not assessed"** / **"No speaking evidence · not assessed"** until a teacher scores | Unit `dashboard.test.ts` (`speakingStatus`); E2E (both labels, also for a learner who finished the mission) |
+| Four-dimension rubric 1–4 each, total /16; all four needed; *first* then *latest*; latest needs a first | Unit `assessment.test.ts`; E2E (incomplete form refused and focused, first 9/16, latest 12/16, both shown) |
+| Teacher notes (≤ 300 chars, no quotes or `=`), class codes, filters (class, completion, stage, needs support, missing speaking) | Unit; E2E |
+| CSV: one row per learner, BOM + CRLF, formula injection guarded, nicknames only if the learner allowed it **and** the teacher ticks "include nicknames" | Unit (`toCsv`, `csvCell`); E2E (download parsed) |
+| Learner report file: strict schema, ≤ 64 KB, no free text, no audio, nickname only if shared; broken/foreign/oversized files refused with a reason (scenario 11) | Unit (`buildReport`, `parseReportFile`); E2E (5 files: 3 added, damaged, not a learner file) |
+| Teacher data: local PIN (salted SHA-256, never stored in clear), 5 wrong → 30 s lock, unlock not remembered after reload; erase teacher data | Unit; E2E |
+| Print / save as PDF of the learner report (1 A4 page), one learner, and the class list | E2E (`page.pdf` page count; print stub called) |
+| v5 data from Phase 07 loads (migration v5 → v6 adds empty speaking state) | Unit |
+
+### Defects found and fixed during Phase 08
+
+| # | Defect | How found | Fix |
+|---|---|---|---|
+| 1 | Ticking an unknown peer-check id also counted towards "at least two" | Unit test | Only known check ids are counted |
+| 2 | "Record again" after saving opened the microphone but the recorder stayed on *saved* | E2E (re-record) | `start` allowed from *saved*; the component never opens the mic twice |
+| 3 | The lazy-loaded dashboard missed the app's heading focus on open and after unlocking | E2E (focus check) | The dashboard focuses its own heading |
+| 4 | axe: `listitem` violation from `<ul role="status">` in the import result | axe | `role="status"` moved to a wrapping `div` |
+| 5 | On 320 px and 1280 px the teacher page was wider than the screen (the table set the grid's min-content width) | Overflow measurement script | `minmax(0, 1fr)` columns and `min-width: 0` on report/teacher cards; the table scrolls inside its own box |
+| 6 | Navigation test still expected the Phase 08 placeholder for `#teacher` | `npm run verify` | Test now expects the PIN gate |
+| 7 | 1 flaky run in 198 (pixel-7): after `reload()`, a hash-only `goto('/#teacher')` could fire before the app's `hashchange` listener | `--repeat-each=3` | Test helper sets the hash before reloading; 150/150 and 378/378 afterwards |
+
+### Known open items (Phase 08)
+
+- **Not tested with real teachers, real learners or real devices.** Recording tested with a fake microphone in Chromium only; iOS Safari recording format (MP4/AAC) untested.
+- Recordings stay on the learner's device and are **not** in the report file: the teacher listens on that device (or observes live).
+- Report files are not signed: a learner could edit one. The dashboard validates the format, not the honesty.
+- The rubric descriptors and the criterion (≥ 11/16, Interaction ≥ 2, Task ≥ 2) are a **developer draft and a project specification**, not validated cut scores.
+- The Thai labels (rubric, peer checklist, consent) need the native-speaker check.
+
 ## Phase 07 (build 0.7.0, content map01-c0.2 + transfer, 2026-12-15)
 
 Environment: as Phase 06. All "phones" are emulated. **No real learner has done a Transfer conversation, and no real partner has confirmed one.** Review dates were tested with a faked clock, not by waiting a real day.

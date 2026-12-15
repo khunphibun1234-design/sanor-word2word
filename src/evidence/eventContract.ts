@@ -55,6 +55,11 @@ export const EVIDENCE_EVENT_NAMES = [
   'can_do_reflected',
   'review_scheduled',
   'map_completed',
+  // Speaking evidence and report (Phase 08). Not in spec §3.4, which names no events for them.
+  'recording_consent_changed',
+  'speaking_evidence_added',
+  'speaking_evidence_deleted',
+  'learning_report_exported',
 ] as const;
 export type EvidenceEventName = (typeof EVIDENCE_EVENT_NAMES)[number];
 

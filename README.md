@@ -10,11 +10,11 @@ This repository contains the **Map 01: School Canteen — Lunch Mission** vertic
 
 The authoritative specification is [`CLAUDE_MASTER_BUILD_PROMPT_SANOR_WORD2WORLD.md`](CLAUDE_MASTER_BUILD_PROMPT_SANOR_WORD2WORLD.md).
 
-## Current status: Phase 07 (Transfer, Can-do reflection and spaced review)
+## Current status: Phase 08 (Speaking evidence, rubric, Teacher Dashboard and Learning Report)
 
 | Works now | Not built yet |
 |---|---|
-| Splash, learner card (pseudonymous ID), mission briefing, in-game shell, 7-stage WORD–LINK–LIFE rail with locks, accessibility settings, offline install, safe reset. Explorable 3D canteen with Object list and no-WebGL list mode. **Stage 1 Encounter** (clue cards, meaning predictions) and **Stage 2 Notice** (ten word cards with Thai meaning, syllables, example, en-GB audio with slow replay and transcripts). **Stage 3 Retrieve** (15 practice items in six types, answer before feedback, hints and retries recorded) and **Stage 4 Build** (word order, missing word and pattern choice with the six core patterns). **Stage 5 Personalise** (the learner's own private Customer card) and **Stage 6 Interact**: local pass-and-play Lunch Mission on one device with a private pair code, hide-and-handoff, private Customer and Vendor cards, the sold-out problem, spice check, total, payment and change, four hint levels, and a role swap. **Stage 7 Transfer**: choose a trusted partner type or the classroom activity, change at least two details, a talk card, partner-confirmed evidence and a six-statement Can-do reflection. **Learning Summary** with seven word-learning dimensions and a **spaced review** queue (end of lesson, next day, day 3, day 7). Local evidence log for every learning event. | Report and teacher dashboard (Phase 08), two-device real-time pairing (Phase 09, needs an authorised backend), recorded audio files, Support/Core/Challenge levels |
+| Splash, learner card (pseudonymous ID), mission briefing, in-game shell, 7-stage WORD–LINK–LIFE rail with locks, accessibility settings, offline install, safe reset. Explorable 3D canteen with Object list and no-WebGL list mode. **Stage 1 Encounter** (clue cards, meaning predictions) and **Stage 2 Notice** (ten word cards with Thai meaning, syllables, example, en-GB audio with slow replay and transcripts). **Stage 3 Retrieve** (15 practice items in six types, answer before feedback, hints and retries recorded) and **Stage 4 Build** (word order, missing word and pattern choice with the six core patterns). **Stage 5 Personalise** (the learner's own private Customer card) and **Stage 6 Interact**: local pass-and-play Lunch Mission on one device with a private pair code, hide-and-handoff, private Customer and Vendor cards, the sold-out problem, spice check, total, payment and change, four hint levels, and a role swap. **Stage 7 Transfer**: choose a trusted partner type or the classroom activity, change at least two details, a talk card, partner-confirmed evidence and a six-statement Can-do reflection. **Learning Summary** with seven word-learning dimensions and a **spaced review** queue (end of lesson, next day, day 3, day 7). **Speaking evidence** after the mission: teacher observation, a partner checklist, or an optional on-device recording (switched on per device by the teacher, then the learner's own Yes, max 60 s, never uploaded, delete or redo). **Learning Report** (print / save as PDF, or a file for the teacher). **Teacher Dashboard** at `#teacher` (local PIN; import learner files; filters; 16-point speaking rubric with first and latest attempts; notes; CSV; print). Speaking is shown as "not assessed" until a teacher scores it. Local evidence log for every learning event. | Two-device real-time pairing (Phase 09, needs an authorised backend), recorded audio files, Support/Core/Challenge levels |
 
 Screens whose content belongs to a later phase show a labelled "Not built yet · Phase NN" panel. They do not pretend to work.
 See [`docs/DELIVERABLES.md`](docs/DELIVERABLES.md) for the status of every deliverable.
@@ -52,6 +52,9 @@ src/
   evidence/       event contract (spec §14) and the local evidence log
   audio/          recorded clip → en-GB speech → transcript fallback
   rewards/        XP values (motivation only)
+  assessment/     speaking evidence, recorder state machine, 16-point rubric (pure)
+  report/         learner report (schema, build, file import) and download helper
+  teacher/        Teacher Dashboard logic (roster, filters, CSV, PIN) and its store
   storage/        versioned local persistence, migrations, safe reset
   screens/        Splash, Welcome, Briefing, GameShell, practice/ (Retrieve, Build), interact/ (Personalise, Pair Mission), placeholders, reset screen
   game3d/         3D canteen: manifest, camera maths, marker layout, scene events (pure),
@@ -72,4 +75,6 @@ Learning events (spec §14) are stored only on this device. Their payloads hold 
 Typed practice answers are kept only as a single normalised English word, or `other`.
 The optional card name and food note (Personalise) stay in local state only; events record only whether they were given.
 Pairing is a private 6-character code between two people at the same device: no matchmaking, no public profiles, no chat, no location. The secret room token is never stored (only its hash).
+Speaking recordings are optional, need an explicit Yes, stay on this device (IndexedDB) and are never uploaded; refusing or withdrawing consent deletes them. The report file for the teacher has no free text and no audio; the nickname is included only if the learner ticks it.
+Teacher data (PIN hash, imported reports, scores, notes) is kept separately on the teacher's device and has its own erase button.
 Every stored field, its purpose, retention and deletion: [`docs/PRIVACY-DATA-INVENTORY.md`](docs/PRIVACY-DATA-INVENTORY.md).

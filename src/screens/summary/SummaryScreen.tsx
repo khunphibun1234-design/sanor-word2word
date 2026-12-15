@@ -4,7 +4,7 @@ import { WORD_IDS, word } from '../../missions/map01-canteen/content';
 import { CAN_DO, CAN_DO_LEVEL_TEXT, partner, type CanDoId } from '../../missions/map01-canteen/transfer';
 import { ReviewQueue } from '../review/ReviewScreen';
 
-const DIM_LABEL: Record<Dimension, { short: string; long: string }> = {
+export const DIM_LABEL: Record<Dimension, { short: string; long: string }> = {
   meaningRecognised: { short: 'Meaning', long: 'Knew the meaning' },
   audioRecognised: { short: 'Sound', long: 'Knew it by sound' },
   formRetrieved: { short: 'Spelling', long: 'Wrote it from memory' },
@@ -19,7 +19,7 @@ const DIM_LABEL: Record<Dimension, { short: string; long: string }> = {
  * separately: there is no single "mastered" flag. XP and stars are shown apart
  * from learning evidence, and the Can-do answers are the learner's own view.
  */
-export function SummaryScreen({ onReview, onBack }: { onReview(): void; onBack(): void }) {
+export function SummaryScreen({ onReview, onBack, onSpeaking, onReport }: { onReview(): void; onBack(): void; onSpeaking(): void; onReport(): void }) {
   const data = useApp((s) => s.data);
   const reflection = data.reflections.at(-1);
   return (
@@ -93,6 +93,19 @@ export function SummaryScreen({ onReview, onBack }: { onReview(): void; onBack()
 
         <h2 className="h-small">Review plan</h2>
         <ReviewQueue data={data} onStart={onReview} />
+
+        <h2 className="h-small">Speaking</h2>
+        <p className="small" data-testid="summary-speaking">
+          Speaking score: <strong>not assessed in the app</strong>. Show your teacher how you spoke; your teacher gives the score.
+        </p>
+        <div className="answer-actions">
+          <button type="button" className="btn btn-ghost" onClick={onReport} data-testid="summary-report">
+            My learning report
+          </button>
+          <button type="button" className="btn btn-primary" onClick={onSpeaking} data-testid="summary-speaking-btn">
+            Show my speaking
+          </button>
+        </div>
 
         <p className="muted small" data-testid="summary-rewards">
           Motivation: ★ {data.rewards.stars} stars · {data.rewards.xp} XP{data.rewards.badges.length ? ` · ${data.rewards.badges.length} badge` : ''}. Rewards are not learning evidence.

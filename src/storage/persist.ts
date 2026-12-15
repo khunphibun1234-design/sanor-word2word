@@ -10,6 +10,7 @@ import { appStateSchema, SCHEMA_VERSION, type AppState } from '../data/schemas';
 import { initialCycle } from '../learning/cycle/wordLinkLife';
 import { afterImmediate, openLessonEnd, type ReviewWords } from '../learning/review/scheduler';
 import { emptyTransfer } from '../learning/transfer/transfer';
+import { emptySpeaking } from '../assessment/speakingEvidence';
 
 export const STATE_KEY = `${STORAGE_PREFIX}:state`;
 export const BACKUP_KEY = `${STORAGE_PREFIX}:state-backup`;
@@ -39,6 +40,8 @@ export const MIGRATIONS: Record<number, Migration> = {
     if (completed.interact) words = openLessonEnd(words, new Date()).words;
     return { ...s, schemaVersion: 5, vocabulary, transfer: emptyTransfer(), reflections: [], review: { words, session: null, sessionStep: { round: 0 } } };
   },
+  // v5 (Phase 07) → v6 (Phase 08): no speaking evidence existed yet; the nickname is not shared until the learner allows it.
+  5: (s) => ({ ...s, schemaVersion: 6, speaking: emptySpeaking() }),
 };
 
 export interface KeyValueStore {
@@ -68,6 +71,7 @@ export function createInitialState(): AppState {
     transfer: emptyTransfer(),
     reflections: [],
     review: { words: {}, session: null, sessionStep: { round: 0 } },
+    speaking: emptySpeaking(),
   };
 }
 

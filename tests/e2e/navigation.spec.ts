@@ -46,10 +46,10 @@ test.describe('shell navigation and stage locks', () => {
     }
   });
 
-  test('#teacher opens the teacher dashboard entry (placeholder until Phase 08)', async ({ page }) => {
+  test('#teacher opens the teacher dashboard behind a teacher PIN', async ({ page }) => {
     await page.goto('/#teacher');
     await expect(page.getByRole('heading', { name: 'Teacher Dashboard' })).toBeVisible();
-    await expect(page.getByText('Not built yet · Phase 08')).toBeVisible();
+    await expect(page.getByTestId('teacher-gate')).toHaveAttribute('data-mode', 'setup');
   });
 
   test('progress survives a reload', async ({ page }) => {
@@ -69,7 +69,7 @@ test.describe('shell navigation and stage locks', () => {
     await expect(page.getByRole('button', { name: 'Start' })).toBeVisible();
   });
 
-  test('menu: pause, report placeholder and erase my data', async ({ page }) => {
+  test('menu: pause and erase my data', async ({ page }) => {
     await newLearner(page);
     await page.getByRole('button', { name: 'Pause and menu' }).click();
     await expect(page.getByTestId('menu-dialog')).toBeVisible();
