@@ -1,0 +1,108 @@
+/*
+ * SANOR WORD2WORLD design tokens (spec §1.6).
+ * Visual idea: a Thai school-canteen *order ticket*. Panels use a warm cream
+ * paper with a perforated edge; the WORD–LINK–LIFE stages read like stops on a
+ * route. Emerald carries structure, gold marks progress, orange is the call
+ * to action.
+ */
+:root {
+  /* Brand palette (locked) */
+  --emerald: #087466;
+  --emerald-deep: #06473f;
+  --gold: #f4ba45;
+  --cream: #fffaf0;
+  --mint: #dff6ed;
+  --orange: #ee7b45;
+  --red: #d95858;
+  --ink: #102b2a;
+
+  /* Derived (contrast-checked against cream and white) */
+  --ink-soft: #3d5654;          /* 7.6:1 on cream (measured) */
+  --orange-ink: #9c3f12;        /* text-safe orange, 6.4:1 on cream (measured) */
+  --red-ink: #a12f2f;           /* text-safe red, 6.8:1 on cream (measured) */
+  --gold-ink: #6b4a00;          /* text on gold-tinted surfaces */
+  --line: #d9cfb8;              /* decorative dividers only */
+  --control-line: #857d6b;      /* borders of inputs and controls: >=3:1 on white and cream (WCAG 1.4.11) */
+  --paper: var(--cream);
+  --surface: #ffffff;
+  --backdrop: #0e3b35;
+
+  /* Type */
+  --font-en: 'Lexend Variable', 'Lexend', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-th: 'Noto Sans Thai Variable', 'Noto Sans Thai', 'Thonburi', 'Leelawadee UI', sans-serif;
+  /* One stack for mixed text: Lexend has no Thai glyphs, so Thai falls through to Noto Sans Thai before any system font. */
+  --font: 'Lexend Variable', 'Lexend', 'Noto Sans Thai Variable', 'Noto Sans Thai', system-ui, -apple-system, 'Segoe UI', 'Thonburi', 'Leelawadee UI', sans-serif;
+  --fs-xs: 0.8125rem;
+  --fs-sm: 0.9375rem;
+  --fs-md: 1.0625rem;
+  --fs-lg: 1.375rem;
+  --fs-xl: clamp(1.75rem, 6vw, 2.5rem);
+  --fs-hero: clamp(2.1rem, 10vw, 3.6rem);
+
+  /* Space, shape, motion */
+  --s1: 4px;
+  --s2: 8px;
+  --s3: 12px;
+  --s4: 16px;
+  --s5: 24px;
+  --s6: 32px;
+  --radius: 14px;
+  --radius-lg: 22px;
+  --tap: 44px;                  /* minimum target, spec §2.3 */
+  --shadow: 0 1px 0 rgb(16 43 42 / 0.06), 0 8px 24px -12px rgb(16 43 42 / 0.35);
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --dur: 220ms;
+
+  /* Safe areas */
+  --sat: env(safe-area-inset-top, 0px);
+  --sar: env(safe-area-inset-right, 0px);
+  --sab: env(safe-area-inset-bottom, 0px);
+  --sal: env(safe-area-inset-left, 0px);
+
+  --focus: 0 0 0 3px var(--cream), 0 0 0 6px var(--ink);
+}
+
+/* High contrast mode (spec §16) */
+:root[data-contrast='high'] {
+  --emerald: #05524a;
+  --emerald-deep: #002c27;
+  --ink-soft: #102b2a;
+  --line: #102b2a;
+  --control-line: #102b2a;
+  --paper: #ffffff;
+}
+:root[data-contrast='high'] .btn-primary,
+:root[data-contrast='high'] .btn-emerald {
+  border-color: var(--ink);
+}
+
+:root[data-text='large'] {
+  font-size: 112.5%;
+}
+
+/* Reduced motion: follows the system unless the learner overrides it. */
+@media (prefers-reduced-motion: reduce) {
+  :root:not([data-motion='full']) {
+    --dur: 0ms;
+  }
+}
+:root[data-motion='reduce'] {
+  --dur: 0ms;
+}
+:root[data-motion='reduce'] *,
+:root[data-motion='reduce'] *::before,
+:root[data-motion='reduce'] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  :root:not([data-motion='full']) *,
+  :root:not([data-motion='full']) *::before,
+  :root:not([data-motion='full']) *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

@@ -1,0 +1,124 @@
+/**
+ * Versioned local persistence with migrations and a safe reset path
+ * (spec §13 "Version stored state. Provide migrations or a safe reset path").
+ *
+ * Never throws on bad data: unreadable or unknown-version state is copied to a
+ * backup key (so it can still be exported) and the app starts fresh.
+ */
+import { APP_VERSION, CONTENT_VERSION, STORAGE_PREFIX } from '../data/brand';
+import { appStateSchema, SCHEMA_VERSION, type AppState } from '../data/schemas';
+import { initialCycle } from '../learning/cycle/wordLinkLife';
+
+export const STATE_KEY = `${STORAGE_PREFIX}:state`;
+export const BACKUP_KEY = `${STORAGE_PREFIX}:state-backup`;
+
+/** Migration n converts a stored object at schemaVersion n into n+1. */
+export type Migration = (old: Record<string, unknown>) => Record<string, unknown>;
+export const MIGRATIONS: Record<number, Migration> = {
+  // v1 is the first released schema; add `1: (s) => ({ ...s, schemaVersion: 2, ... })` when it changes.
+};
+
+export interface KeyValueStore {
+  getItem(key: string): string | null;
+  setItem(key: string, value: string): void;
+  removeItem(key: string): void;
+}
+
+export function createInitialState(): AppState {
+  return {
+    schemaVersion: SCHEMA_VERSION,
+    appVersion: APP_VERSION,
+    contentVersion: CONTENT_VERSION,
+    learner: null,
+    session: null,
+    briefingAcknowledged: false,
+    cycle: initialCycle(),
+    rewards: { xp: 0, stars: 0, badges: [] },
+    settings: { audioMuted: false, reducedMotion: 'system', highContrast: false, textSize: 'normal', tutorialSeen: false },
+  };
+}
+
+export type LoadResult =
+  | { kind: 'fresh'; state: AppState }
+  | { kind: 'loaded'; state: AppState; migratedFrom?: number }
+  | { kind: 'reset'; state: AppState; reason: 'unreadable' | 'invalid' | 'future-version' | 'migration-failed' };
+
+export function migrate(raw: Record<string, unknown>, migrations: Record<number, Migration> = MIGRATIONS, target = SCHEMA_VERSION) {
+  let current = raw;
+  let version = typeof current.schemaVersion === 'number' ? current.schemaVersion : NaN;
+  while (version < target) {
+    const step = migrations[version];
+    if (!step) throw new Error(`No migration from schema v${version}`);
+    current = step(current);
+    const next = current.schemaVersion;
+    if (typeof next !== 'number' || next !== version + 1) throw new Error(`Migration from v${version} did not produce v${version + 1}`);
+    version = next;
+  }
+  return current;
+}
+
+export function loadState(store: KeyValueStore, migrations: Record<number, Migration> = MIGRATIONS): LoadResult {
+  let text: string | null;
+  try {
+    text = store.getItem(STATE_KEY);
+  } catch {
+    return { kind: 'fresh', state: createInitialState() };
+  }
+  if (text === null) return { kind: 'fresh', state: createInitialState() };
+
+  const reset = (reason: Extract<LoadResult, { kind: 'reset' }>['reason']): LoadResult => {
+    try {
+      store.setItem(BACKUP_KEY, text);
+    } catch {
+      /* storage full: the original key is left untouched until the next save */
+    }
+    return { kind: 'reset', state: createInitialState(), reason };
+  };
+
+  let raw: unknown;
+  try {
+    raw = JSON.parse(text);
+  } catch {
+    return reset('unreadable');
+  }
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return reset('invalid');
+  const obj = raw as Record<string, unknown>;
+  const version = obj.schemaVersion;
+  if (typeof version !== 'number' || !Number.isInteger(version)) return reset('invalid');
+  if (version > SCHEMA_VERSION) return reset('future-version');
+
+  let migrated: Record<string, unknown>;
+  try {
+    migrated = migrate(obj, migrations);
+  } catch {
+    return reset('migration-failed');
+  }
+  const parsed = appStateSchema.safeParse(migrated);
+  if (!parsed.success) return reset('invalid');
+  return version < SCHEMA_VERSION ? { kind: 'loaded', state: parsed.data, migratedFrom: version } : { kind: 'loaded', state: parsed.data };
+}
+
+export function saveState(store: KeyValueStore, state: AppState): boolean {
+  try {
+    store.setItem(STATE_KEY, JSON.stringify(state));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function readBackup(store: KeyValueStore): string | null {
+  try {
+    return store.getItem(BACKUP_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export function clearBackup(store: KeyValueStore): void {
+  try {
+    store.removeItem(BACKUP_KEY);
+  } catch {
+    /* ignore */
+  }
+}
