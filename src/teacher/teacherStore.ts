@@ -8,6 +8,7 @@ import type { EvidenceMode } from '../assessment/speakingEvidence';
 import type { RubricScores } from '../assessment/rubric';
 import { parseReportFile, type ImportError, type LearnerReport } from '../report/report';
 import * as D from './dashboard';
+import { readRecordingApproval, writeRecordingApproval, type RecordingApproval } from '../assessment/recordingApproval';
 
 export interface ImportOutcome {
   file: string;
@@ -33,6 +34,10 @@ export interface TeacherStore {
   saveAssessment(input: { learnerId: string; attemptType: D.AttemptType; scores: Partial<RubricScores>; basis: EvidenceMode; note: string }): D.AssessmentError[];
   removeLearner(learnerId: string): void;
   setShowNames(show: boolean): void;
+  /** School approval for recording on this device (Gate 08, option C). */
+  recordingApproval: RecordingApproval | null;
+  /** Only while unlocked. */
+  setRecordingApproval(on: boolean): void;
   eraseTeacherData(): void;
 }
 
@@ -57,6 +62,14 @@ export const createTeacherStore = (storage: D.KV | null = browserStore()) =>
       wasReset: loaded.reset,
       unlocked: false,
       showNames: false,
+      recordingApproval: readRecordingApproval(storage),
+
+      setRecordingApproval(on) {
+        if (!get().unlocked) return;
+        const approval = on ? { approvedAt: now(), assessorId: get().state.assessorId } : null;
+        writeRecordingApproval(storage, approval);
+        set({ recordingApproval: approval });
+      },
 
       async setupPin(pin) {
         if (get().state.pin) return false;
@@ -134,7 +147,8 @@ export const createTeacherStore = (storage: D.KV | null = browserStore()) =>
         } catch {
           /* ignore */
         }
-        set({ state: D.newTeacherState(), unlocked: false, showNames: false, wasReset: false });
+        writeRecordingApproval(storage, null);
+        set({ state: D.newTeacherState(), unlocked: false, showNames: false, wasReset: false, recordingApproval: null });
       },
     };
   });

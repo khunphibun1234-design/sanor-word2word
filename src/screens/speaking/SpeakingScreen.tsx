@@ -15,6 +15,7 @@ const ERROR_TEXT: Record<EvidenceError, string> = {
   TOO_FEW_CHECKS: `Your partner needs to tick at least ${MIN_PEER_CHECKS} things.`,
   UNKNOWN_CHECK: 'Please tick items from the list.',
   NO_CONSENT: 'Choose whether you want to record first.',
+  NOT_APPROVED: 'Recording is off on this device. Ask your teacher, or choose another way.',
   NO_RECORDING: 'The recording could not be saved. Try again, or choose another way.',
   TOO_LONG: `A recording can be ${MAX_RECORDING_SECONDS} seconds at most.`,
 };
@@ -174,19 +175,41 @@ function PeerWay({ onSaved }: { onSaved(): void }) {
 function RecordWay({ onSaved }: { onSaved(): void }) {
   const consent = useApp((s) => s.data.speaking.recordingConsent);
   const a = useApp.getState();
+  // The teacher's setting is read when this screen opens (the dashboard is a different screen).
+  const [approved] = useState(() => a.recordingApproved());
+  const withdraw = (
+    <button type="button" className="link-btn small" onClick={() => void a.setRecordingConsent('refused')} data-testid="consent-withdraw">
+      Stop recording and delete my recording
+    </button>
+  );
+  if (!approved)
+    return (
+      <div className="way" data-testid="way-record" data-consent={consent}>
+        <div className="consent-box" data-testid="recording-off" role="status">
+          <h3 className="h-small">Recording is off on this device</h3>
+          <p className="small">
+            Your teacher turns recording on when your school allows it. You can still use <strong>My teacher watches</strong> or <strong>Partner checklist</strong>.
+          </p>
+          <p className="muted small" lang="th">
+            ยังไม่เปิดการอัดเสียงในเครื่องนี้ ครูจะเปิดให้เมื่อโรงเรียนอนุญาต ใช้วิธีอื่นแสดงการพูดได้
+          </p>
+        </div>
+        {consent === 'granted' && withdraw}
+      </div>
+    );
   if (consent !== 'granted')
     return (
       <div className="way" data-testid="way-record" data-consent={consent}>
         <div className="consent-box" data-testid="consent-box">
           <h3 className="h-small">Before you record</h3>
           <ul className="small">
+            <li>Your teacher has turned recording on for this device.</li>
             <li>Recording is <strong>optional</strong>. You can show your speaking without it.</li>
-            <li>Only record if your teacher says your school allows it.</li>
             <li>It stays on <strong>this device</strong>. It is never uploaded or shared by the app.</li>
             <li>At most {MAX_RECORDING_SECONDS} seconds. You can listen, delete and record again.</li>
           </ul>
           <p className="muted small" lang="th">
-            การอัดเสียงไม่บังคับ เสียงเก็บไว้ในเครื่องนี้เท่านั้น ไม่ถูกอัปโหลด และลบได้ทุกเมื่อ
+            ครูเปิดการอัดเสียงในเครื่องนี้แล้ว การอัดเสียงไม่บังคับ เสียงเก็บไว้ในเครื่องนี้เท่านั้น ไม่ถูกอัปโหลด และลบได้ทุกเมื่อ
           </p>
           {consent === 'refused' && (
             <p className="small" role="status" data-testid="consent-refused">
@@ -211,9 +234,7 @@ function RecordWay({ onSaved }: { onSaved(): void }) {
   return (
     <div className="way" data-testid="way-record" data-consent={consent}>
       <Recorder onSaved={onSaved} />
-      <button type="button" className="link-btn small" onClick={() => void a.setRecordingConsent('refused')} data-testid="consent-withdraw">
-        Stop recording and delete my recording
-      </button>
+      {withdraw}
     </div>
   );
 }

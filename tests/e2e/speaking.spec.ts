@@ -147,6 +147,34 @@ test.describe('Speaking evidence (spec §9.2)', () => {
     expect((await named(page, 'speaking_evidence_added')).map((e) => e.payload.stored)).toEqual(['device', 'device']);
   });
 
+  test('Gate 08 option C: recording stays off until the teacher turns it on; then one Yes is enough', async ({ page }) => {
+    await seedAfterMission(page, 'Ploy', { schoolApproved: false });
+    await openSpeaking(page);
+    await pick(page, 'evidence-mode', 'optional_audio');
+    await expect(page.getByTestId('recording-off')).toContainText('Recording is off on this device');
+    await expect(page.getByTestId('consent-yes')).toHaveCount(0);
+    await expect(page.getByTestId('rec-start')).toHaveCount(0);
+    await axe(page, 'recording off');
+
+    // The teacher opens the dashboard on the same device and turns recording on.
+    await page.goto('/#teacher');
+    await expect(page.getByTestId('teacher-gate')).toBeVisible();
+    await page.getByTestId('pin').fill('2468');
+    await page.getByTestId('pin2').fill('2468');
+    await page.getByTestId('pin-submit').click();
+    await expect(page.getByTestId('recording-approval-status')).toContainText('Recording is off');
+    await page.getByTestId('recording-approval').check();
+    await expect(page.getByTestId('recording-approval-status')).toContainText('Recording is on');
+    await axe(page, 'teacher recording setting');
+    await page.getByTestId('teacher-back').click();
+
+    await openSpeaking(page);
+    await pick(page, 'evidence-mode', 'optional_audio');
+    await expect(page.getByTestId('consent-box')).toContainText('Your teacher has turned recording on');
+    await page.getByTestId('consent-yes').click();
+    await expect(page.getByTestId('rec-start')).toBeVisible();
+  });
+
   test('withdrawing permission deletes the recording', async ({ page }) => {
     await seedAfterMission(page);
     await openSpeaking(page);

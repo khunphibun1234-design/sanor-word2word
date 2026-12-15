@@ -4,13 +4,15 @@ import { MemoryAudioStore } from '../../src/audio/audioStore';
 import { STATE_KEY, loadState, migrate } from '../../src/storage/persist';
 import { buildReport, parseReportFile } from '../../src/report/report';
 import { createTeacherStore } from '../../src/teacher/teacherStore';
+import { RECORDING_APPROVAL_KEY, readRecordingApproval, writeRecordingApproval } from '../../src/assessment/recordingApproval';
 import { activeRecording } from '../../src/assessment/speakingEvidence';
 import { MemoryStore, atPersonalise, atTransfer, events, finishTransfer, named } from './flowHelpers';
 
 afterEach(() => vi.restoreAllMocks());
 
 /** Rebuild the same learner with a memory audio store we can inspect. */
-function withAudio(storage: MemoryStore) {
+function withAudio(storage: MemoryStore, schoolApproved = true) {
+  if (schoolApproved) writeRecordingApproval(storage, { approvedAt: '2026-12-15T08:00:00.000Z', assessorId: 'T-ABC123' });
   const audio = new MemoryAudioStore();
   const app = createAppStore(storage, audio);
   app.getState().start('');
@@ -65,6 +67,44 @@ describe('speaking evidence in the app (spec §9.2, scenario 9)', () => {
     const raw = JSON.stringify(events(storage));
     expect(raw).not.toContain('blob');
     expect(raw).not.toContain('audio/webm');
+  });
+
+  it('recording is off until the teacher turns it on for this device (Gate 08, option C)', async () => {
+    const { storage } = await atTransfer();
+    const { app, audio } = withAudio(storage, false);
+    const s = app.getState();
+    expect(s.recordingApproved()).toBe(false);
+    await s.setRecordingConsent('granted');
+    expect(app.getState().data.speaking.recordingConsent).toBe('not-asked');
+    expect(await s.addSpeakingEvidence({ mode: 'optional_audio', durationSeconds: 5 }, blob())).toContain('NOT_APPROVED');
+    expect(audio.blobs.size).toBe(0);
+    // The other two ways still work.
+    expect(await s.addSpeakingEvidence({ mode: 'teacher_observation' })).toEqual([]);
+
+    // The teacher (unlocked) turns it on: then one Yes from the learner is enough.
+    const teacher = createTeacherStore(storage);
+    teacher.getState().setRecordingApproval(true);
+    expect(readRecordingApproval(storage)).toBeNull(); // locked: ignored
+    await teacher.getState().setupPin('2468');
+    teacher.getState().setRecordingApproval(true);
+    expect(readRecordingApproval(storage)?.assessorId).toBe(teacher.getState().state.assessorId);
+    expect(s.recordingApproved()).toBe(true);
+    await s.setRecordingConsent('granted');
+    expect(await s.addSpeakingEvidence({ mode: 'optional_audio', durationSeconds: 5 }, blob())).toEqual([]);
+
+    // The learner's erase keeps the teacher's device setting; the teacher's erase removes it.
+    app.getState().eraseAllData();
+    expect(readRecordingApproval(storage)).not.toBeNull();
+    teacher.getState().eraseTeacherData();
+    expect(storage.getItem(RECORDING_APPROVAL_KEY)).toBeNull();
+  });
+
+  it('damaged approval data counts as off', () => {
+    const kv = new MemoryStore();
+    for (const bad of ['{', '"yes"', '{"approvedAt":"x","assessorId":"T-ABC123"}', '{"approvedAt":"2026-12-15T08:00:00Z","assessorId":"teacher"}']) {
+      kv.setItem(RECORDING_APPROVAL_KEY, bad);
+      expect(readRecordingApproval(kv)).toBeNull();
+    }
   });
 
   it('withdrawing permission deletes the recording; erase my data clears the audio store', async () => {

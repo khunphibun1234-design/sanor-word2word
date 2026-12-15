@@ -9,9 +9,9 @@ Environment: as Phase 07. All "phones" are emulated. Recording was tested only w
 | Check | Command | Result |
 |---|---|---|
 | Type check (strict) | `npm run typecheck` | Pass, 0 errors |
-| Unit + integration | `npm test` | **243 passed, 0 failed** (28 files; 33 new in `assessment`, `dashboard`, `speakingFlow`) |
-| Production build | `npm run build` | Pass. App shell JS 164.3 KB gzip (+13.5 KB for speaking evidence and the report); Teacher Dashboard is a separate lazy chunk of 6.5 KB gzip; 3D chunk unchanged 249.1 KB gzip; CSS 8.9 KB gzip |
-| End-to-end | `npm run verify` | **444 passed, 0 failed, 30 skipped** (6 viewports). New `speaking.spec.ts` (6 tests) and `teacher.spec.ts` (5 tests): 66/66. `speaking`, `teacher` and `navigation` specs repeated 3× on all viewports: **378/378** (after fix 7 below) |
+| Unit + integration | `npm test` | **245 passed, 0 failed** (28 files; 35 new in `assessment`, `dashboard`, `speakingFlow`, incl. 2 for the Gate 08 option C recording approval) |
+| Production build | `npm run build` | Pass. App shell JS 164.8 KB gzip (+14.0 KB for speaking evidence and the report); Teacher Dashboard is a separate lazy chunk of 6.9 KB gzip; 3D chunk unchanged 249.1 KB gzip; CSS 8.9 KB gzip |
+| End-to-end | `npm run verify` | **450 passed, 0 failed, 30 skipped** (6 viewports). New `speaking.spec.ts` (7 tests) and `teacher.spec.ts` (5 tests): 72/72. The option C test repeated 3×: 18/18. `speaking`, `teacher` and `navigation` specs repeated 3× on all viewports: **378/378** (after fix 7 below) |
 | axe-core WCAG 2.1 A/AA | Speaking evidence (3 ways, consent, recorder, list), Learning Report, teacher PIN setup, dashboard with table and filters, learner panel with rubric and errors (all 6 viewports) | 0 violations |
 | Print | `page.pdf` A4 on desktop Chromium | Learner report = **1 page**; class list and single-learner print render only the print area |
 | Manual visual review | 320×568 and 1280×800 screenshots of every new screen (scratch script); horizontal overflow measured | Issues found and fixed (below); 0 console errors |
@@ -23,6 +23,7 @@ Skipped tests (30): unchanged from Phase 05.
 | Rule (PROMPT 08 / spec) | Test |
 |---|---|
 | Three ways to give speaking evidence: teacher observation, peer checklist, optional recording; the map can be finished **without recording** (scenario 9) | Unit `speakingFlow.test.ts`; E2E `speaking.spec.ts` (refuse recording → complete the map) |
+| Recording is off until the teacher turns it on for the device (Gate 08, option C); then one Yes from the learner; the store refuses recordings without approval | Unit `speakingFlow.test.ts`; E2E (off → teacher PIN → switch on → one-tap Yes → recorder) |
 | Recording only after an explicit Yes; refusing or withdrawing consent deletes every recording | Unit (`setConsent`); E2E (withdraw → list empty, IndexedDB empty) |
 | Max 60 s (auto-stop); listen, re-record (new one replaces the old) and delete with confirmation | Unit `recorderMachine` (tick to 60 s, start again from *saved*); E2E with fake mic |
 | **Never uploaded**: no network request leaves the page during recording, saving and playback (local `blob:` playback excluded) | E2E (request listener) |

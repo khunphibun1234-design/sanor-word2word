@@ -39,6 +39,7 @@ Recordings: IndexedDB database `sanor-word2world-audio` (store `recordings`). Te
 | Teacher store: imported reports, `classCode` (typed by the teacher), source, update time | The teacher's class roster | `sanor-word2world:teacher` on the teacher's device (max 200 learners) | Until the teacher removes the learner or erases | Remove learner; "Erase teacher data" |
 | Teacher store: rubric scores (first, latest), basis, assessor id `T-XXXXXX` (random), time, assessment note | Formal speaking assessment by the teacher | teacher key only. **Never in learner state or events** | Until removed or erased | Remove learner; Erase teacher data |
 | Teacher note (≤ 300 chars, letters/numbers/simple punctuation) | The teacher's own note | teacher key only | Until changed or erased | Clear the note; Erase teacher data |
+| Recording approval (`sanor-word2world:recording-approval`: approval time, random assessor id) | The teacher's statement that the school allows recording on this device (Gate 08, option C). Without it, recording is off | own key on the device | Until the teacher switches it off or erases teacher data (the learner's erase keeps it) | Teacher Dashboard switch; Erase teacher data |
 | Teacher PIN | Keeps learners out of the scores on a shared device | **Not stored.** Only a random salt and SHA-256 hash; failed-try count and lock time | Until erased | Erase teacher data |
 | CSV / printed class list | The teacher's own export | Downloaded/printed by the teacher; nicknames only if the learner allowed it **and** the teacher ticks "include nicknames" | Controlled by the teacher | — |
 
@@ -46,7 +47,7 @@ Recordings: IndexedDB database `sanor-word2world-audio` (store `recordings`). Te
 
 Real names (the nickname and card name are optional and may be invented), contact details, photos, voice or audio, location, contacts, device identifiers, advertising IDs, free text inside evidence events, the raw room token, the teacher PIN in clear. Voice is recorded **only** with the learner's explicit Yes and stays on the device.
 
-School procedure (spec §17): the app cannot check whether a school or guardian has allowed recording. The consent box tells the learner to record only if their teacher says the school allows it, and the two other ways (teacher observation, partner checklist) always work without recording.
+School procedure (spec §17): the app cannot check whether a school or guardian has allowed recording. Since Gate 08 (option C) recording is **off** on a device until the teacher, behind the PIN, confirms that the school / guardian procedure allows it; each learner then still chooses Yes or No. The two other ways (teacher observation, partner checklist) always work without recording.
 
 ## Tests that guard this
 

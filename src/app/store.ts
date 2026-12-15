@@ -27,6 +27,7 @@ import { XP } from '../rewards/xp';
 import * as S from '../assessment/speakingEvidence';
 import { defaultAudioStore, type AudioStore } from '../audio/audioStore';
 import { buildReport, reportFileName, type LearnerReport } from '../report/report';
+import { readRecordingApproval } from '../assessment/recordingApproval';
 import { clearBackup, createInitialState, loadState, saveState, STATE_KEY, type KeyValueStore, type LoadResult } from '../storage/persist';
 import { navigate, screenFromHash, SCREEN_META, STAGE_SCREEN, type NavError, type ScreenId } from './screens';
 
@@ -111,6 +112,9 @@ export interface AppStore {
   closeReview(): void;
   // Speaking evidence and Learning Report (Phase 08)
   /** The learner's recording choice. Refusing deletes any recording; every other route stays open (spec §20.3 scenario 9). */
+  /** The teacher has turned recording on for this device (Gate 08, option C). Read fresh each time. */
+  recordingApproved(): boolean;
+  /** 'granted' is ignored unless recording is approved on this device; 'refused' always works (and deletes recordings). */
   setRecordingConsent(choice: 'granted' | 'refused'): Promise<void>;
   /** Add evidence. A recording is saved to this device's audio store only, never uploaded. Returns the errors, or [] when saved. */
   addSpeakingEvidence(input: S.EvidenceInput, recording?: Blob): Promise<S.EvidenceError[]>;
@@ -485,9 +489,14 @@ export const createAppStore = (storage: KeyValueStore | null = browserStore(), a
         return true;
       },
 
+      recordingApproved() {
+        return readRecordingApproval(storage) !== null;
+      },
+
       async setRecordingConsent(choice) {
         const data = get().data;
         if (!data.learner) return;
+        if (choice === 'granted' && !readRecordingApproval(storage)) return;
         const at = new Date().toISOString();
         const r = S.setConsent(data.speaking, choice, at);
         for (const ref of r.audioRefs) await audio.delete(ref).catch(() => undefined);
@@ -500,6 +509,7 @@ export const createAppStore = (storage: KeyValueStore | null = browserStore(), a
         const data = get().data;
         if (!data.learner || !data.session) return ['NOT_READY'];
         const errors = S.checkEvidence(data.speaking, !!data.cycle.completed.interact, input);
+        if (input.mode === 'optional_audio' && !readRecordingApproval(storage)) errors.push('NOT_APPROVED');
         if (input.mode === 'optional_audio' && !recording) errors.push('NO_RECORDING');
         if (errors.length) return [...new Set(errors)];
         const evidenceId = crypto.randomUUID();

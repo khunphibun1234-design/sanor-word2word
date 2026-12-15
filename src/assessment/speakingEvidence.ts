@@ -55,7 +55,7 @@ export interface SpeakingState {
 }
 export const emptySpeaking = (): SpeakingState => ({ recordingConsent: 'not-asked', consentAt: null, evidence: [], showNameToTeacher: false });
 
-export type EvidenceError = 'NOT_READY' | 'NO_SELF_CONFIRM' | 'TOO_FEW_CHECKS' | 'NO_CONSENT' | 'NO_RECORDING' | 'TOO_LONG' | 'UNKNOWN_CHECK';
+export type EvidenceError = 'NOT_READY' | 'NO_SELF_CONFIRM' | 'TOO_FEW_CHECKS' | 'NO_CONSENT' | 'NOT_APPROVED' | 'NO_RECORDING' | 'TOO_LONG' | 'UNKNOWN_CHECK';
 export const MIN_PEER_CHECKS = 2;
 
 export interface EvidenceInput {

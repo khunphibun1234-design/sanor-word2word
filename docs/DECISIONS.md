@@ -161,4 +161,13 @@ Approved by the project owner ("อนุญาตให้ merge Phase 07 เ�
 ## Gate 08 answers (2026-12-15)
 
 The project owner accepted: (1) the rubric descriptors as a draft; (2) the criterion ≥ 11/16 with Interaction ≥ 2 and Task achievement ≥ 2; (3) the needs-support rule (first-attempt retrieval < half, first-attempt sentences < half, latest speaking score below the criterion, or the target Can-do = "Not yet"); (4) the teacher PIN as a simple device lock, not an account.
-(5) Recording consent: the owner wrote "อัดเสียงได้เลยครับ ไม่ต้องขออนุญาต". **Not yet applied**: the consent step is unchanged until the owner confirms which change is meant (PROMPT 08 and spec §17 require explicit permission). Merge into `main` not yet requested.
+(5) Recording consent: the owner first wrote "อัดเสียงได้เลยครับ ไม่ต้องขออนุญาต"; after the options were explained (PROMPT 08 and spec §17 require explicit permission) the owner chose **option C**: the teacher turns recording on per device in the Teacher Dashboard (behind the PIN) once the school / guardian procedure allows it; the learner then taps Yes once on that device. Merge into `main` approved ("อนุญาตให้ merge branch phase-08-assessment-dashboard เข้า main เลยครับ").
+
+| Option C detail | Reason |
+|---|---|
+| Separate key `sanor-word2world:recording-approval` {approvedAt, assessorId}; damaged data counts as off | The learner screen does not need to load the teacher code. |
+| Without approval: no consent button and no recorder; "Recording is off on this device"; the store also refuses (`NOT_APPROVED`) | The rule holds even if the screen is bypassed. |
+| Learner's "Erase my data" keeps the approval; the teacher's "Erase teacher data" removes it | It is the teacher's device setting. |
+| Turning approval off blocks new recordings; recordings already made stay until the learner deletes them (the delete link stays visible) | A teacher setting does not silently delete a learner's data. |
+| The learner's Yes/No is still asked once per learner on the device, and can be withdrawn (which deletes the recordings) | Spec §17: the learner can still say no, and recordings can be deleted. |
+

@@ -19,10 +19,14 @@ export async function axe(page: Page, label: string) {
  * Stages 1–6 are covered by their own specs; here they are marked complete
  * (with both roles done) so a test starts right after the Lunch Mission.
  */
-export async function seedAfterMission(page: Page, name = 'Ploy') {
+/** Recording needs the teacher's school approval on the device (Gate 08, option C). Seeded on by default. */
+export const APPROVAL_KEY = 'sanor-word2world:recording-approval';
+
+export async function seedAfterMission(page: Page, name = 'Ploy', { schoolApproved = true } = {}) {
   await newLearner(page, name);
   await page.evaluate(
-    ({ k, words }) => {
+    ({ k, words, approved, ak }) => {
+      if (approved) localStorage.setItem(ak, JSON.stringify({ approvedAt: new Date().toISOString(), assessorId: 'T-ABC123' }));
       const s = JSON.parse(localStorage.getItem(k)!);
       const t = new Date().toISOString();
       for (const st of ['encounter', 'notice', 'retrieve', 'build', 'personalise', 'interact']) s.cycle.completed[st] = t;
@@ -30,7 +34,7 @@ export async function seedAfterMission(page: Page, name = 'Ploy') {
       s.review.words = Object.fromEntries(words.map((id) => [id, { wordId: id, step: 'lesson-end', dueOn: null, lastReviewedAt: t, reviews: [{ step: 'immediate', at: t, correct: true }] }]));
       localStorage.setItem(k, JSON.stringify(s));
     },
-    { k: KEY, words: WORDS },
+    { k: KEY, words: WORDS, approved: schoolApproved, ak: APPROVAL_KEY },
   );
   await page.reload();
   await page.getByRole('button', { name: /Continue/ }).click();

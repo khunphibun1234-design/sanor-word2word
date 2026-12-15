@@ -272,6 +272,16 @@ function Dashboard({ onBack, backLabel }: { onBack(): void; backLabel: string })
       {sel && <LearnerPanel key={sel.learnerId} l={sel} label={label(sel)} onClose={() => setSelected(null)} onPrint={() => setPrinting(sel.learnerId)} />}
 
       <section className="card ticket no-print">
+        <h2 className="h-small">Recording on this device</h2>
+        <label className="check small" data-testid="recording-approval-row">
+          <input type="checkbox" checked={!!t.recordingApproval} onChange={(e) => t.setRecordingApproval(e.target.checked)} data-testid="recording-approval" />
+          <span>My school allows learners to record their speaking on this device (school / guardian procedure done).</span>
+        </label>
+        <p className="small" role="status" data-testid="recording-approval-status">
+          {t.recordingApproval
+            ? `Recording is on (since ${new Date(t.recordingApproval.approvedAt).toLocaleDateString('en-GB')}). Each learner still chooses Yes or No; nothing is uploaded.`
+            : 'Recording is off. Learners can still show speaking by teacher observation or the partner checklist. Recordings already made stay on the device until the learner deletes them.'}
+        </p>
         <h2 className="h-small">Privacy</h2>
         <p className="small">Learner files hold ids, counts and yes/no answers. Recordings stay on learners’ devices and are never in a file. Remove a learner to delete their row, scores and note.</p>
         {!erasing ? (
@@ -280,7 +290,7 @@ function Dashboard({ onBack, backLabel }: { onBack(): void; backLabel: string })
           </button>
         ) : (
           <p className="small" role="group" aria-label="Confirm erase">
-            Erase every learner row, score, note and the PIN?{' '}
+            Erase every learner row, score, note, the PIN and the recording setting?{' '}
             <button type="button" className="link-btn" onClick={() => t.eraseTeacherData()} data-testid="teacher-erase-yes">
               Yes, erase
             </button>{' '}
