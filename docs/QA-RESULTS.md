@@ -2,6 +2,58 @@
 
 Every row records what was actually run. "Emulated" means Chromium with a phone-sized viewport, touch and a mobile user agent. **It is not a real device.**
 
+## Phase 05 (build 0.5.0, content map01-c0.2, 2026-12-15)
+
+Environment: as Phase 04. Headless Chromium has no speech voices: E2E uses the fake en-GB speech engine, and one test removes speech completely. **No real voice was heard in testing.**
+
+| Check | Command | Result |
+|---|---|---|
+| Type check (strict) | `npm run typecheck` | Pass, 0 errors |
+| Unit + integration | `npm test` | **136 passed, 0 failed** (18 files; 30 new) |
+| Production build | `npm run build` | Pass. App shell JS 128.2 KB gzip (+11.0 KB for Retrieve, Build, practice content); 3D chunk unchanged 249.1 KB gzip; CSS 7.3 KB gzip; precache 21 entries / 1,538 KB |
+| End-to-end | `npm run e2e` | **288 passed, 0 failed, 30 skipped** (6 viewports, `npm run verify`); new practice tests repeated 3× on all 6 viewports: 54/54 (54 skipped by design) |
+| axe-core WCAG 2.1 A/AA | retrieval item, hint, wrong-answer feedback, Retrieve summary, Build task with 3 hints, pattern study (3 viewports) | 0 violations |
+| Manual visual review | 320×568, 375×667, 667×375, 1280×800, full Retrieve → Build walk-through at each size | Issues found and fixed (below) |
+
+Skipped tests (30): the 12 from Phase 04, plus new tests that run by design on fewer viewports (axe on 3; keyboard, typed-recall and no-speech tests on desktop only).
+
+### What the Phase 05 tests prove
+
+| Rule (spec) | Test |
+|---|---|
+| 15 items = 10 words + 5 delayed revisits with a different item type; six item types incl. typed productive recall; never in taught order; order changes on replay | Unit `retrieval.test.ts`; E2E replay |
+| Answers hidden until commitment: the item view has no answer field; no DOM attribute marks the right option; Check disabled until an answer is chosen | Unit (view model); E2E |
+| First attempt stored separately from latest; retry keeps every attempt | Unit `retrieval.test.ts`, `practiceFlow.test.ts`; E2E reads stored records |
+| Feedback ladder: 1st wrong → what the chosen answer means + focused clue; 2nd wrong → model shown, learner answers it themselves; feedback is a focused `role=status` panel | Unit; E2E |
+| Hints recorded separately from correctness; unaided first-try = full XP (10), after hint/retry/model = 50% (5) | Unit (store flow) |
+| Mastery dimensions separate; set only by an unaided first-try success; summary never says "mastered" | Unit; E2E summary text |
+| Build: word order (with an accepted variant and a distractor), missing word, pattern choice; specific problem named (wrong order / extra word / missing words / wrong choice) | Unit `builder.test.ts`; E2E |
+| Hint ladder L1 keywords → L2 pattern frame → L3 audio model | Unit; E2E |
+| Build completes only with ≥ 3 sentences built before the model; otherwise model-only tasks come back (no dead end) | Unit (reducer + store) |
+| Stage unlock: Build locked until Retrieve completes; Personalise after Build | Unit (store); E2E stage rail |
+| Reload resumes the same item; completion is recorded once | Unit; E2E reload |
+| Keyboard: arrow keys choose, Enter checks, Tab to Next, focus moves to feedback and to the new item | E2E (desktop) |
+| No audio: the listening item becomes a reading item and evidence says `modality: text-fallback` | E2E with speech removed |
+| Typed free text is never stored: only a normalised a–z word or `other` | Unit; E2E |
+| v2 data from Phase 04 loads (migration v2 → v3) | Unit `practiceFlow.test.ts` |
+
+### Defects found and fixed during Phase 05
+
+| # | Defect | How found | Fix |
+|---|---|---|---|
+| 1 | On a device without speech, the listening item showed the reading fallback but evidence recorded `modality: audio` | E2E (no-speech test failed) | The item switches to fallback in state when audio is unavailable |
+| 2 | New option tiles reused the class name of the Welcome-screen pills and rendered as small pills | Screenshot review | Separate `opt` classes |
+| 3 | Cloze gap wrapped away from its "?"; hint text broke into a grid of fragments | Screenshot review | Gap and punctuation kept together; hint box is plain text flow |
+| 4 | On 320×568 and 375×667 the mission panel left ~250 px for the activity, and Check was below the fold | Screenshot review | Compact mission panel for Retrieve/Build (progress pill only on short phones); Check/Hint row sticks to the bottom of the activity |
+| 5 | Phase 04 E2E expected the "Phase 05" placeholder | Full E2E run | Now expects the Retrieve screen |
+
+### Known open items (Phase 05)
+
+- **No real speech was heard.** The audio-to-word item and the L3 audio model depend on the device voice.
+- Landscape phones (667×375): the activity area is short (~225 px), so learners scroll inside it. Usable, not comfortable.
+- Response time is recorded per attempt but not shown to learners (spec §10.1: speed is not the goal).
+- Practice text (10 cloze sentences, 6 build situations with Thai) needs the same native-speaker check as Phase 04 text.
+
 ## Phase 04 (build 0.4.0, content map01-c0.2, 2026-12-15)
 
 Environment: as Phase 03 (Linux container, Node 22, headless Chromium 1.63). Headless Chromium has **no speech voices**, so E2E tests use a small fake en-GB speech engine (checks what the app asks for: language, rate, text) and a second setup with speech removed entirely. **No real voice was heard in testing.**

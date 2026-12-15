@@ -20,6 +20,9 @@ import { exposedCount } from '../learning/vocabulary/exposure';
 import { WORD_IDS, wordForObject } from '../missions/map01-canteen/content';
 import { ClueDialog } from './encounter/ClueDialog';
 import { NoticeScreen } from './notice/NoticeScreen';
+import { RetrievalScreen } from './practice/RetrievalScreen';
+import { SentenceBuilder } from './practice/SentenceBuilder';
+import * as B from '../learning/build/builder';
 import { PhasePlaceholder } from './PhasePlaceholder';
 
 interface Props {
@@ -45,6 +48,8 @@ export function GameShell({ screen, data, onSelectStage, onGo, onSettings, onEra
   const stage = STAGE_META[data.cycle.current];
   const isExplore = screen === 'explore';
   const isNotice = screen === 'wordCard';
+  const isRetrieve = screen === 'retrieval';
+  const isBuild = screen === 'sentenceBuilder';
 
   const select = (id: SceneObjectId, via: SelectionSource) => {
     setSelected(id);
@@ -76,6 +81,10 @@ export function GameShell({ screen, data, onSelectStage, onGo, onSettings, onEra
           <SceneArea selectedId={selected} onSelect={select} />
         ) : isNotice ? (
           <NoticeScreen />
+        ) : isRetrieve ? (
+          <RetrievalScreen onBuild={() => onSelectStage('build')} />
+        ) : isBuild ? (
+          <SentenceBuilder onNext={() => onGo('explore')} />
         ) : (
           <PhasePlaceholder meta={SCREEN_META[screen]} onBack={() => onGo('explore')} backLabel="Back to the canteen" dark />
         )}
@@ -88,7 +97,17 @@ export function GameShell({ screen, data, onSelectStage, onGo, onSettings, onEra
       )}
       {isNotice && (
         <MissionSheet objective={STAGE_META.notice.objective}>
-          <NoticeProgress data={data} />
+          <NoticeProgress data={data} onRetrieve={() => onSelectStage('retrieve')} />
+        </MissionSheet>
+      )}
+      {isRetrieve && (
+        <MissionSheet objective={STAGE_META.retrieve.objective} compact>
+          <RetrieveProgress data={data} />
+        </MissionSheet>
+      )}
+      {isBuild && (
+        <MissionSheet objective={STAGE_META.build.objective} compact>
+          <BuildProgress data={data} />
         </MissionSheet>
       )}
       <MenuPanel
@@ -158,7 +177,7 @@ function EncounterProgress({ data, onNotice }: { data: AppState; onNotice(): voi
 }
 
 /** Notice progress: words done out of ten; after all ten, what comes next (honestly labelled). */
-function NoticeProgress({ data }: { data: AppState }) {
+function NoticeProgress({ data, onRetrieve }: { data: AppState; onRetrieve(): void }) {
   const n = exposedCount(data.vocabulary);
   const done = !!data.cycle.completed.notice;
   return (
@@ -167,7 +186,44 @@ function NoticeProgress({ data }: { data: AppState }) {
         {done ? '✓ ' : ''}
         {n} / {WORD_IDS.length} words
       </span>
-      <p className="muted small">{done ? 'Notice complete! Retrieve practice arrives in Phase 05.' : 'A card is done after you listen or read the example.'}</p>
+      {done ? (
+        <button type="button" className="btn btn-primary" onClick={onRetrieve} data-testid="go-retrieve">
+          Remember them <span aria-hidden="true">→</span>
+        </button>
+      ) : (
+        <p className="muted small">A card is done after you listen or read the example.</p>
+      )}
+    </div>
+  );
+}
+
+/** Retrieve progress: items closed out of the set. */
+function RetrieveProgress({ data }: { data: AppState }) {
+  const st = data.retrieve;
+  const done = !!data.cycle.completed.retrieve;
+  const closed = st ? Object.values(st.records).filter((r) => r.closed).length : 0;
+  return (
+    <div className="progress-row" data-testid="retrieve-progress" data-complete={done}>
+      <span className={done ? 'pill pill-done' : 'pill'}>
+        {done ? '✓ ' : ''}
+        {Math.min(closed, st?.items.length ?? 15)} / {st?.items.length ?? 15} items
+      </span>
+      <p className="muted small">{done ? 'Retrieve complete. Build sentences next.' : 'Answer first. Feedback comes after you check.'}</p>
+    </div>
+  );
+}
+
+/** Build progress: sentences built before seeing the model, out of the three needed. */
+function BuildProgress({ data }: { data: AppState }) {
+  const done = !!data.cycle.completed.build;
+  const n = data.build ? B.correctlyBuiltCount(data.build) : 0;
+  return (
+    <div className="progress-row" data-testid="build-progress" data-complete={done}>
+      <span className={done ? 'pill pill-done' : 'pill'}>
+        {done ? '✓ ' : ''}
+        {n} built · {B.MIN_BUILT} needed
+      </span>
+      <p className="muted small">{done ? 'Build complete. Personalise arrives in Phase 06.' : 'Use the 6 patterns. Hints are there if you need them.'}</p>
     </div>
   );
 }

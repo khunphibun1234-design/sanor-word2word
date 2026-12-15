@@ -3,35 +3,7 @@ import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { closeClue, newLearner, pickFromList, waitForHeadingFocus } from './helpers';
 
-/** A fake en-GB speech engine so the audio path runs in headless Chromium (which has no voices). */
-const FAKE_TTS = () => {
-  class U {
-    lang = '';
-    rate = 1;
-    voice: unknown = null;
-    onstart: (() => void) | null = null;
-    onerror: (() => void) | null = null;
-    constructor(public text: string) {}
-  }
-  (window as unknown as { SpeechSynthesisUtterance: unknown }).SpeechSynthesisUtterance = U;
-  const spoken: string[] = [];
-  (window as unknown as { __spoken: string[] }).__spoken = spoken;
-  Object.defineProperty(window, 'speechSynthesis', {
-    configurable: true,
-    value: {
-      speak(u: U) {
-        spoken.push(`${u.lang}|${u.rate}|${u.text}`);
-        setTimeout(() => u.onstart?.(), 5);
-      },
-      cancel() {},
-      getVoices: () => [{ lang: 'en-GB', localService: true, name: 'Test GB voice' }],
-    },
-  });
-};
-const NO_TTS = () => {
-  delete (window as unknown as { speechSynthesis?: unknown }).speechSynthesis;
-  delete (window as unknown as { SpeechSynthesisUtterance?: unknown }).SpeechSynthesisUtterance;
-};
+import { FAKE_TTS, NO_TTS } from './fakes';
 
 type Ev = { eventName: string; payload: Record<string, unknown>; learnerId: string; sessionId: string; stage: string; contentVersion: string };
 const events = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem('sanor-word2world:events') ?? '[]') as Ev[]);
@@ -239,9 +211,9 @@ test.describe('Stage 2 Notice', () => {
     await expect(page.locator('.stop[data-stage="notice"]')).toHaveAttribute('data-status', 'completed');
     await expect(page.locator('.stop[data-stage="retrieve"]')).toHaveAttribute('data-status', 'available');
     expect((await names(page)).filter((n) => n === 'notice_completed')).toHaveLength(1);
-    // Retrieve is honestly labelled as not built yet.
+    // Phase 05: the stage rail now opens Retrieve practice.
     await page.locator('.stop[data-stage="retrieve"]').click();
-    await expect(page.getByTestId('placeholder')).toContainText('Phase 05');
+    await expect(page.getByTestId('retrieval-item')).toBeVisible();
   });
 
   test('axe: clue card and word card have no WCAG A/AA violations', async ({ page }) => {

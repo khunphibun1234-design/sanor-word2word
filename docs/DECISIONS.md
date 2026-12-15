@@ -68,3 +68,23 @@ Approved as presented: procedural canteen look, 249 KB gzip 3D chunk accepted fo
 | XP: 5 per explored clue, 10 for Encounter, 30 for Notice | Spec §11 "small XP" / "XP"; motivation only. |
 | W03 clue uses "pieces" instead of "strips" | A2 vocabulary (content audit). |
 
+## Gate 04 (2026-12-15)
+
+Approved: vocabulary flow; W07 *order* stays (card teaches the verb, scene referent is the order ticket); synthesised en-GB audio for now (Thai native-speaker check and 20 recorded clips remain open); merge to main; start Phase 05.
+
+## Decisions made in Phase 05 (documented, low impact)
+
+| Decision | Reason |
+|---|---|
+| Retrieval set: each word once (10 primary items) + 5 revisits of words from the first part of the set, each with a different item type | Gate 01 default (15 = 10 + 5 delayed). "Delayed" here means later in the same session; review across days is Phase 07 (`review_scheduled`). |
+| Primary item mix: meaning→word ×2, typed recall ×2, word→meaning ×2, word→object ×1, audio→word ×1, cloze ×2 | Covers every spec task type and includes productive recall. |
+| The set is generated from a seed (session + round) and stored | Reload resumes the same item; "Practise again" makes a new round with a new order. Completion is recorded once. |
+| Retrieval hint = one focused clue (first letter + length; or the Thai meaning; or the object picture) | Retrieval should stay retrieval; Build has the full L1–L3 ladder. |
+| Feedback ladder: 1st wrong → say what the chosen answer means + clue; 2nd wrong → show the answer; the learner then gives it themselves | Spec §5 (model only after meaningful effort; retry after the model). |
+| XP 10 for unaided first-try; 5 after hint, retry or model; +20 per stage | Gate 01 default 50%. "I can’t listen now" (no audio) still earns full XP. |
+| Mastery dimensions set only by unaided first-try success: typed → `formRetrieved`; audio → `audioRecognised`; other types (and audio fallback) → `meaningRecognised` | Spec §10.3; one tap is never "mastered". |
+| Typed answers stored only as a normalised a–z word (≤ 20 letters) or `other` | No free personal text in storage or evidence. |
+| Build: one task per core pattern; B01 also accepts *rice and chicken*; B03 and B05 include one distractor token (*are*, *does*) | Accept valid variants; test a common grammar error. |
+| Build "correctly built" = correct before the model was shown (hints allowed, recorded separately) | Spec §5 "record hints separately from correctness". |
+| Fewer than 3 built at the end → model-only tasks come back once more | No dead end; the ≥ 3 rule still holds. |
+| Typed recall needs the exact spelling (case, spaces and a final full stop ignored) | Form retrieval is the point of the item; feedback says to check spelling. |

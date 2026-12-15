@@ -9,7 +9,7 @@ class MemoryStore implements KeyValueStore {
   setItem(k: string, v: string) { this.map.set(k, v); }
   removeItem(k: string) { this.map.delete(k); }
 }
-const ctx = { sessionId: '0b9f6a3e-1c2d-4e5f-8a9b-0c1d2e3f4a5b', learnerId: '6f1c2a54-3b0e-4f5e-9c8a-1d2e3f4a5b6c', appVersion: '0.4.0', contentVersion: 'map01-c0.2' };
+const ctx = { sessionId: '0b9f6a3e-1c2d-4e5f-8a9b-0c1d2e3f4a5b', learnerId: '6f1c2a54-3b0e-4f5e-9c8a-1d2e3f4a5b6c', appVersion: '0.5.0', contentVersion: 'map01-c0.2' };
 
 describe('evidence recorder', () => {
   it('covers every event name in spec §3.4 (36 names, no duplicates)', () => {

@@ -18,6 +18,12 @@ export const MIGRATIONS: Record<number, Migration> = {
   // v1 (Phases 02–03) → v2 (Phase 04): no Encounter clues or vocabulary progress existed yet.
   // A learner whose stored cycle somehow shows Encounter/Notice complete keeps it; nothing is invented.
   1: (s) => ({ ...s, schemaVersion: 2, encounter: { clues: {} }, vocabulary: {} }),
+  // v2 (Phase 04) → v3 (Phase 05): no retrieval or build work existed yet. New mastery dimensions start false.
+  2: (s) => {
+    const vocab = (s.vocabulary ?? {}) as Record<string, Record<string, unknown>>;
+    const vocabulary = Object.fromEntries(Object.entries(vocab).map(([k, v]) => [k, { meaningRecognised: false, audioRecognised: false, formRetrieved: false, ...v }]));
+    return { ...s, schemaVersion: 3, vocabulary, retrieve: null, build: null, responses: [] };
+  },
 };
 
 export interface KeyValueStore {
@@ -39,6 +45,9 @@ export function createInitialState(): AppState {
     settings: { audioMuted: false, reducedMotion: 'system', highContrast: false, textSize: 'normal', tutorialSeen: false },
     encounter: { clues: {} },
     vocabulary: {},
+    retrieve: null,
+    build: null,
+    responses: [],
   };
 }
 

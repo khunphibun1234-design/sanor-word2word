@@ -1,4 +1,4 @@
-# Content and grammar audit: Map 01 (content `map01-c0.2`)
+# Content and grammar audit: Map 01 (content `map01-c0.2` + practice set)
 
 **Who did this audit:** Claude (the developer), during Phase 04, 2026-12-15.
 **What it is not:** an expert review, a native-speaker check of the Thai, or an IOC/validity study. Those still need people (see "Open items").
@@ -42,6 +42,16 @@ The default valid purchase (25 + 5 = 30 ฿, change 20 ฿) is **not** stored an
 | Thai example translations | Written for meaning support, using natural spoken Thai (e.g. *50 บาทพอไหม* rather than the formal *เพียงพอ*). Polite particles shown as ครับ/ค่ะ. **Needs a native-speaker check** (open item 1). |
 | Part-of-speech labels | English + Thai (คำนาม, คำกริยา, คำคุณศัพท์, คำบอกปริมาณ). |
 | UI instructions | Short imperative sentences ("Open every card, then listen or read."), each with Thai support where a learner must act. |
+
+## 4b. Text written for Phase 05 (practice content, `practice.ts`)
+
+| Item | Check |
+|---|---|
+| 10 cloze sentences (one per word) | A1–A2 words; each has exactly one gap and four options where only one fits by meaning or grammar (W02 *Chicken and ___ is 25 baht* — distractors spicy/enough/order do not fit a noun slot). Schema checks one gap, four different options, the answer included. |
+| 6 build tasks (P01–P06) | Models use the locked frames exactly (schema check: frame + answer = model; ordered tokens spell the model). Distractors target common Thai-learner errors: *has/having/to have* after *Can I*, *many/price/old* in *How ___ is it?*, *are* in a price question, *does* in a *Do you have* question. |
+| Build situations | Short English instruction + Thai support (e.g. "Ask the price of the noodle soup." / ถามราคาก๋วยเตี๋ยวน้ำ). **Needs the native-speaker check** with the Phase 04 Thai text. |
+| Feedback text | Names the problem without blame ("Not yet. Good try. The words are right, but the order is not."). Never says "wrong" or "mastered". |
+| Retrieve word→object options | Use the Encounter clue lines and icons, never object labels (labels such as "Rice tray" contain the target word). |
 
 ## 5. Audio
 

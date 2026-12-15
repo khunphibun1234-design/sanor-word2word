@@ -28,6 +28,10 @@ export interface VocabularyProgress {
   transferUseObserved: boolean;
   lastReviewedAt: string | null;
   nextReviewAt: string | null;
+  /** Spec §10.3 dimensions, tracked separately. One correct tap never means "mastered". */
+  meaningRecognised: boolean;
+  audioRecognised: boolean;
+  formRetrieved: boolean;
 }
 export type VocabularyState = Partial<Record<WordId, VocabularyProgress>>;
 
@@ -47,6 +51,9 @@ export const newProgress = (learnerId: string, wordId: WordId): VocabularyProgre
   transferUseObserved: false,
   lastReviewedAt: null,
   nextReviewAt: null,
+  meaningRecognised: false,
+  audioRecognised: false,
+  formRetrieved: false,
 });
 
 export const isExposed = (p: VocabularyProgress | undefined): boolean => !!p && p.meaningViewed && (p.audioPlayedCount > 0 || p.exampleViewed);
@@ -77,3 +84,41 @@ export function recordExampleDwell(v: VocabularyState, wordId: WordId, dwellMs: 
 
 export const exposedCount = (v: VocabularyState) => WORD_IDS.filter((id) => isExposed(v[id])).length;
 export const noticeReady = (v: VocabularyState) => exposedCount(v) === WORD_IDS.length;
+
+export type MasteryDimension = 'meaningRecognised' | 'audioRecognised' | 'formRetrieved';
+
+/**
+ * Retrieval evidence for one word (Stage 3). The first attempt on the word's
+ * first retrieval item is kept as `firstRetrievalCorrect`; every attempt
+ * updates `latestRetrievalCorrect`. A dimension is set only by an unaided
+ * first-attempt success (no hint, no retry, no model).
+ */
+export function recordRetrieval(
+  v: VocabularyState,
+  learnerId: string,
+  wordId: WordId,
+  a: { correct: boolean; at: string; unaidedFirst: boolean; dimension: MasteryDimension | null },
+): VocabularyState {
+  const p = v[wordId] ?? newProgress(learnerId, wordId);
+  return {
+    ...v,
+    [wordId]: {
+      ...p,
+      firstRetrievalCorrect: p.firstRetrievalCorrect ?? a.correct,
+      latestRetrievalCorrect: a.correct,
+      retrievalAttempts: p.retrievalAttempts + 1,
+      lastReviewedAt: a.at,
+      ...(a.unaidedFirst && a.dimension ? { [a.dimension]: true } : {}),
+    },
+  };
+}
+
+/** A sentence the learner built correctly that uses these words (Stage 4). */
+export function recordSentenceUse(v: VocabularyState, learnerId: string, wordIds: readonly WordId[]): VocabularyState {
+  const out = { ...v };
+  for (const id of wordIds) {
+    const p = out[id] ?? newProgress(learnerId, id);
+    out[id] = { ...p, sentenceUseCount: p.sentenceUseCount + 1 };
+  }
+  return out;
+}

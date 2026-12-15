@@ -10,11 +10,11 @@ This repository contains the **Map 01: School Canteen — Lunch Mission** vertic
 
 The authoritative specification is [`CLAUDE_MASTER_BUILD_PROMPT_SANOR_WORD2WORLD.md`](CLAUDE_MASTER_BUILD_PROMPT_SANOR_WORD2WORLD.md).
 
-## Current status: Phase 04 (Encounter and Notice)
+## Current status: Phase 05 (Retrieve and Build)
 
 | Works now | Not built yet |
 |---|---|
-| Splash, learner card (pseudonymous ID), mission briefing, in-game shell, 7-stage WORD–LINK–LIFE rail with locks, accessibility settings, offline install, safe reset. Explorable 3D canteen with Object list and no-WebGL list mode. **Stage 1 Encounter** (clue cards, meaning predictions) and **Stage 2 Notice** (ten word cards with Thai meaning, syllables, example, en-GB audio with slow replay and transcripts). Local evidence log for every learning event. | Stages 3–7 (Phases 05–07), speaking evidence, report and teacher dashboard (Phase 08), recorded audio files |
+| Splash, learner card (pseudonymous ID), mission briefing, in-game shell, 7-stage WORD–LINK–LIFE rail with locks, accessibility settings, offline install, safe reset. Explorable 3D canteen with Object list and no-WebGL list mode. **Stage 1 Encounter** (clue cards, meaning predictions) and **Stage 2 Notice** (ten word cards with Thai meaning, syllables, example, en-GB audio with slow replay and transcripts). **Stage 3 Retrieve** (15 practice items in six types, answer before feedback, hints and retries recorded) and **Stage 4 Build** (word order, missing word and pattern choice with the six core patterns). Local evidence log for every learning event. | Stages 5–7 (Phases 06–07), speaking evidence, report and teacher dashboard (Phase 08), recorded audio files |
 
 Screens whose content belongs to a later phase show a labelled "Not built yet · Phase NN" panel. They do not pretend to work.
 See [`docs/DELIVERABLES.md`](docs/DELIVERABLES.md) for the status of every deliverable.
@@ -68,3 +68,4 @@ docs/             gap analysis, architecture, decisions, QA results, deliverable
 Only an optional nickname (max 30 characters, kept on this device) and a language level are asked for.
 The learner gets a random pseudonymous ID. Nothing is sent to any server. "Erase my data on this device" is in the pause menu.
 Learning events (spec §14) are stored only on this device. Their payloads hold ids, codes, numbers and true/false values only: no name, no free text, no audio (enforced by the event schema and tested).
+Typed practice answers are kept only as a single normalised English word, or `other`.

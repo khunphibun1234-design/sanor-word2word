@@ -8,8 +8,8 @@ import { z } from 'zod';
 import { STAGES } from '../learning/cycle/wordLinkLife';
 import { WORD_IDS } from '../missions/map01-canteen/content';
 
-/** v2 (Phase 04): adds `encounter` and `vocabulary`. */
-export const SCHEMA_VERSION = 2;
+/** v2 (Phase 04): adds `encounter` and `vocabulary`. v3 (Phase 05): adds `retrieve`, `build`, `responses` and mastery dimensions. */
+export const SCHEMA_VERSION = 3;
 
 const isoDate = z.iso.datetime();
 
@@ -97,8 +97,57 @@ export const vocabularyProgressSchema = z.object({
   transferUseObserved: z.boolean(),
   lastReviewedAt: isoDate.nullable(),
   nextReviewAt: isoDate.nullable(),
+  /** Spec §10.3 dimensions, set only by an unaided first-attempt success of the matching item type. Never "mastered". */
+  meaningRecognised: z.boolean(),
+  audioRecognised: z.boolean(),
+  formRetrieved: z.boolean(),
 });
 export type VocabularyProgressRecord = z.infer<typeof vocabularyProgressSchema>;
+
+const attemptSchema = z.object({
+  value: z.string().max(40),
+  correct: z.boolean(),
+  hintLevel: z.number().int().min(0).max(3),
+  afterModel: z.boolean(),
+  responseTimeMs: z.number().int().min(0),
+  at: isoDate,
+});
+const retrievalTypeSchema = z.enum(['meaning-to-word', 'typed-recall', 'word-to-meaning', 'word-to-object', 'audio-to-word', 'cloze']);
+export const retrieveStateSchema = z.object({
+  round: z.number().int().min(1),
+  seed: z.number().int().min(0),
+  items: z.array(z.object({ id: z.string(), wordId: wordIdSchema, type: retrievalTypeSchema, options: z.array(wordIdSchema), revisit: z.boolean() })),
+  index: z.number().int().min(0),
+  records: z.record(
+    z.string(),
+    z.object({ startedAt: isoDate.nullable(), hintLevel: z.number().int().min(0), attempts: z.array(attemptSchema), closed: z.boolean(), audioFallback: z.boolean() }),
+  ),
+  finishedAt: isoDate.nullable(),
+});
+export const buildStateSchema = z.object({
+  queue: z.array(z.string()),
+  index: z.number().int().min(0),
+  records: z.record(
+    z.string(),
+    z.object({ taskId: z.string(), pass: z.number().int().min(1), startedAt: isoDate.nullable(), hintLevel: z.number().int().min(0), attempts: z.array(attemptSchema), closed: z.boolean() }),
+  ),
+  finishedAt: isoDate.nullable(),
+  bankOrder: z.record(z.string(), z.array(z.string())),
+});
+/** Spec §13 ActivityResponse. responseValue is an option id, token ids or a normalised a–z word; never free personal text. */
+export const activityResponseSchema = z.object({
+  responseId: z.uuid(),
+  sessionId: z.uuid(),
+  activityId: z.string(),
+  attemptNumber: z.number().int().min(1),
+  responseValue: z.string().max(40),
+  correct: z.boolean(),
+  hintLevel: z.number().int().min(0),
+  responseTimeMs: z.number().int().min(0),
+  createdAt: isoDate,
+});
+export type ActivityResponse = z.infer<typeof activityResponseSchema>;
+export const MAX_RESPONSES = 600;
 
 export const appStateSchema = z.object({
   schemaVersion: z.literal(SCHEMA_VERSION),
@@ -112,5 +161,8 @@ export const appStateSchema = z.object({
   settings: settingsSchema,
   encounter: encounterStateSchema,
   vocabulary: z.partialRecord(wordIdSchema, vocabularyProgressSchema),
+  retrieve: retrieveStateSchema.nullable(),
+  build: buildStateSchema.nullable(),
+  responses: z.array(activityResponseSchema).max(MAX_RESPONSES),
 });
 export type AppState = z.infer<typeof appStateSchema>;

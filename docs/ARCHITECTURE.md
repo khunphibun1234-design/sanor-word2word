@@ -1,4 +1,4 @@
-# Architecture (as implemented at Phase 04)
+# Architecture (as implemented at Phase 05)
 
 Status words: **implemented** = code exists and is tested; **specified** = designed in `PHASE-01-GAP-ANALYSIS.md`, not built.
 
@@ -45,9 +45,10 @@ There is no URL router. On load and on `hashchange`, only `#teacher` is honoured
 
 ## Stored data
 
-Key `sanor-word2world:state`, `schemaVersion: 1`, validated with Zod on every load:
+Key `sanor-word2world:state`, `schemaVersion` (now 3), validated with Zod on every load:
 `learner` (LearnerProfile), `session` (LearningSession), `briefingAcknowledged`, `cycle`, `rewards` (XP/stars/badges, motivation only), `settings`.
 Schema v2 (Phase 04) adds `encounter.clues` (per word: viewedAt, prediction, predictedAt) and `vocabulary` (spec §13 VocabularyProgress per word, created only when a card is opened). `MIGRATIONS[1]` upgrades v1 data from Phases 02–03 without inventing progress.
+Schema v3 (Phase 05) adds `retrieve` (the stored set, per-item records with every attempt), `build` (queue, per-task records, word-bank order), `responses` (spec §13 ActivityResponse, max 600) and three mastery dimensions on VocabularyProgress. `MIGRATIONS[2]` sets them empty/false.
 Evidence events live under a separate key, `sanor-word2world:events` (max 3,000, oldest dropped), so a large log never blocks saving progress. "Erase my data" clears both keys.
 
 ## Dependencies (and why)
@@ -96,3 +97,11 @@ Rendering: `frameloop="demand"` (a frame only when the camera or size changes), 
 
 A stage is completed only through `completeIfReady` in the store, which records the completion event first and passes its id as the evidence reference.
 
+## Retrieve and Build (Phase 05)
+
+- `missions/map01-canteen/practice.ts`: Zod-validated practice content (10 cloze sentences, 6 build tasks, one per core pattern).
+- `learning/random.ts`: seeded shuffle (mulberry32) so a stored set can be resumed and a new round reordered.
+- `learning/retrieval/retrieval.ts`: pure reducer. `createRetrieveSet` → `startItem` → `requestHint` → `commit` (every attempt kept: value, correct, hintLevel, afterModel, responseTimeMs) → `feedbackFor` (correct / clue / model) → `next`. `presentItem` is the only view the UI gets before commitment; it has no answer field.
+- `learning/build/builder.ts`: pure reducer. Queue of task keys (`B03.1`, `B03.2` for a second pass), hint ladder 1–3, `diagnose` names the problem, `nextTask` re-queues model-only tasks when fewer than 3 were built.
+- Store actions record evidence first, then commit state: `retrievalAnswer` also writes an ActivityResponse, updates VocabularyProgress (`firstRetrievalCorrect`, `latestRetrievalCorrect`, `retrievalAttempts`, one mastery dimension) and XP; `retrievalNext` / `buildNext` complete the stage through `completeIfReady`.
+- UI: `screens/practice/RetrievalScreen.tsx`, `SentenceBuilder.tsx`, `ChoiceGroup.tsx` (native radio inputs styled as tiles), `components/BlankSentence.tsx`. The mission panel is compact on these screens.

@@ -22,7 +22,7 @@ export const MAP01 = {
     'It is lunchtime. A new student does not know how to buy lunch in the canteen. Explore the canteen and find the words you need.',
 } as const;
 
-export const APP_VERSION = '0.4.0';
+export const APP_VERSION = '0.5.0';
 /** Content version is bumped whenever scored learning content changes (spec §18). */
 export const CONTENT_VERSION = 'map01-c0.2';
 export const STORAGE_PREFIX = 'sanor-word2world';

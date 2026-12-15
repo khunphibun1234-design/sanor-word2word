@@ -5,13 +5,15 @@
  */
 import { create } from 'zustand';
 import { APP_VERSION, CONTENT_VERSION, MAP01 } from '../data/brand';
-import { displayNameSchema, type AppState, type Settings } from '../data/schemas';
+import { displayNameSchema, MAX_RESPONSES, type ActivityResponse, type AppState, type Settings } from '../data/schemas';
 import type { PlayResult } from '../audio/audio';
 import type { EventPayload, EvidenceEventName } from '../evidence/eventContract';
 import { createRecorder, type EvidenceRecorder } from '../evidence/recorder';
 import { completeStage, enterStage, frontier, STAGE_META, type StageId } from '../learning/cycle/wordLinkLife';
 import { encounterReady, exploredCount, predict, viewClue, type Prediction } from '../learning/encounter/encounter';
-import { exposedCount, noticeReady, openCard, recordAudio, recordExampleDwell } from '../learning/vocabulary/exposure';
+import { exposedCount, noticeReady, openCard, recordAudio, recordExampleDwell, recordRetrieval, recordSentenceUse } from '../learning/vocabulary/exposure';
+import * as R from '../learning/retrieval/retrieval';
+import * as B from '../learning/build/builder';
 import { word, type WordId } from '../missions/map01-canteen/content';
 import { XP } from '../rewards/xp';
 import { clearBackup, createInitialState, loadState, saveState, STATE_KEY, type KeyValueStore, type LoadResult } from '../storage/persist';
@@ -51,6 +53,24 @@ export interface AppStore {
   openWordCard(wordId: WordId): void;
   wordAudioPlayed(wordId: WordId, clip: 'word' | 'example', result: PlayResult, rate: 'normal' | 'slow'): void;
   exampleDwell(wordId: WordId, dwellMs: number): void;
+  // Stage 3 Retrieve
+  /** Create the retrieval set if there is none (stored, so a reload resumes the same items). */
+  ensureRetrieve(): void;
+  retrievalItemShown(): void;
+  retrievalHint(): void;
+  retrievalAudioFallback(): void;
+  retrievalAnswer(value: string, responseTimeMs: number): void;
+  retrievalRetry(): void;
+  retrievalNext(): void;
+  /** A new round with new order (replay). Only after a finished round. */
+  retrievalReplay(): void;
+  // Stage 4 Build
+  ensureBuild(): void;
+  buildTaskShown(): void;
+  tokenSelected(tokenId: string, action: 'add' | 'remove'): void;
+  buildHint(): void;
+  buildSubmit(value: string, responseTimeMs: number): void;
+  buildNext(): void;
   /** Read-only access to the local evidence log (tests, teacher export later). */
   evidence: EvidenceRecorder;
 }
@@ -276,7 +296,196 @@ export const createAppStore = (storage: KeyValueStore | null = browserStore()) =
         record('word_example_viewed', 'notice', { wordId, dwellMs: Math.round(dwellMs) });
         afterExposure({ ...data, vocabulary: r.state });
       },
+
+      ensureRetrieve() {
+        const data = get().data;
+        if (!data.session || data.retrieve) return;
+        commit({ ...data, retrieve: R.createRetrieveSet(data.session.sessionId, 1) });
+      },
+
+      retrievalItemShown() {
+        const data = get().data;
+        const st = data.retrieve;
+        const item = st && R.currentItem(st);
+        if (!st || !item || R.recordOf(st, item.id).startedAt) return;
+        record('retrieval_item_started', 'retrieve', { itemId: item.id, wordId: item.wordId, itemType: item.type, revisit: item.revisit, round: st.round });
+        commit({ ...data, retrieve: R.startItem(st, new Date().toISOString()) });
+      },
+
+      retrievalHint() {
+        const data = get().data;
+        const st = data.retrieve;
+        const item = st && R.currentItem(st);
+        if (!st || !item) return;
+        const r = R.requestHint(st);
+        if (!r) return;
+        record('hint_requested', 'retrieve', { activityId: item.id, wordId: item.wordId, level: r.level });
+        commit({ ...data, retrieve: r.state });
+      },
+
+      retrievalAudioFallback() {
+        const data = get().data;
+        if (!data.retrieve) return;
+        commit({ ...data, retrieve: R.chooseAudioFallback(data.retrieve) });
+      },
+
+      retrievalAnswer(raw, responseTimeMs) {
+        const data = get().data;
+        const st = data.retrieve;
+        const item = st && R.currentItem(st);
+        if (!st || !item || !data.learner) return;
+        // Typed answers are kept only as a normalised a–z word; anything else is stored as "other" (no free text).
+        const value = item.type === 'typed-recall' ? (/^[a-z]{1,20}$/.test(R.normaliseTyped(raw)) ? R.normaliseTyped(raw) : 'other') : raw;
+        const at = new Date().toISOString();
+        const r = R.commit(st, value, at, responseTimeMs);
+        if (!r.ok) return;
+        const n = r.record.attempts.length;
+        const rec = r.record;
+        const fallback = item.type === 'audio-to-word' && rec.audioFallback;
+        record('retrieval_answered', 'retrieve', {
+          itemId: item.id,
+          wordId: item.wordId,
+          itemType: item.type,
+          attemptNumber: n,
+          correct: r.attempt.correct,
+          hintLevel: r.attempt.hintLevel,
+          afterModel: r.attempt.afterModel,
+          responseTimeMs: r.attempt.responseTimeMs,
+          modality: item.type === 'audio-to-word' ? (fallback ? 'text-fallback' : 'audio') : 'text',
+        });
+        const fb = R.feedbackFor(rec)!;
+        record('retrieval_feedback_viewed', 'retrieve', { itemId: item.id, feedback: fb.kind });
+        const unaidedFirst = n === 1 && r.attempt.correct && r.attempt.hintLevel === 0;
+        const dimension = fallback ? 'meaningRecognised' : R.TYPE_DIMENSION[item.type];
+        let next: AppState = { ...data, retrieve: r.state, vocabulary: recordRetrieval(data.vocabulary, data.learner.learnerId, item.wordId, { correct: r.attempt.correct, at, unaidedFirst, dimension }) };
+        next = addResponse(next, item.id, n, { ...r.attempt });
+        if (r.attempt.correct) next = { ...next, rewards: { ...next.rewards, xp: next.rewards.xp + (unaidedFirst ? XP.practiceFull : XP.practiceReduced) } };
+        commit(next);
+      },
+
+      retrievalRetry() {
+        const data = get().data;
+        const st = data.retrieve;
+        const item = st && R.currentItem(st);
+        if (!st || !item) return;
+        const rec = R.recordOf(st, item.id);
+        if (rec.closed || rec.attempts.length === 0) return;
+        record('retrieval_retried', 'retrieve', { itemId: item.id, wordId: item.wordId, attemptNumber: rec.attempts.length + 1, modelShown: R.modelShown(rec) });
+      },
+
+      retrievalNext() {
+        const data = get().data;
+        if (!data.retrieve) return;
+        const retrieve = R.next(data.retrieve, new Date().toISOString());
+        if (retrieve === data.retrieve) return;
+        let next: AppState = { ...data, retrieve };
+        if (retrieve.finishedAt) {
+          const sum = R.summarise(retrieve);
+          next = completeIfReady(next, 'retrieve', true, 'retrieve_completed', { items: sum.items, firstAttemptCorrect: sum.firstAttemptCorrect, unaidedFirstAttempt: sum.unaidedFirstAttempt, hintsUsed: sum.hintsUsed, round: retrieve.round }, XP.retrieveComplete);
+        }
+        commit(next);
+      },
+
+      retrievalReplay() {
+        const data = get().data;
+        const st = data.retrieve;
+        if (!st || !st.finishedAt || !data.session) return;
+        commit({ ...data, retrieve: R.createRetrieveSet(data.session.sessionId, st.round + 1) });
+      },
+
+      ensureBuild() {
+        const data = get().data;
+        if (!data.session || data.build) return;
+        commit({ ...data, build: B.createBuildSet(data.session.sessionId) });
+      },
+
+      buildTaskShown() {
+        const data = get().data;
+        const st = data.build;
+        const key = st && B.currentKey(st);
+        const task = st && B.currentTask(st);
+        if (!st || !key || !task || B.buildRecordOf(st, key).startedAt) return;
+        record('sentence_task_started', 'build', { taskId: task.id, patternId: task.patternId, taskKind: task.kind, goal: task.goal, pass: Number(key.split('.')[1]) });
+        commit({ ...data, build: B.startTask(st, new Date().toISOString()) });
+      },
+
+      tokenSelected(tokenId, action) {
+        const st = get().data.build;
+        const task = st && B.currentTask(st);
+        if (!task || task.kind !== 'order' || !task.tokens.some((t) => t.id === tokenId)) return;
+        record('token_selected', 'build', { taskId: task.id, tokenId, action });
+      },
+
+      buildHint() {
+        const data = get().data;
+        const st = data.build;
+        const task = st && B.currentTask(st);
+        if (!st || !task) return;
+        const r = B.requestBuildHint(st);
+        if (!r) return;
+        record('hint_requested', 'build', { activityId: task.id, patternId: task.patternId, level: r.level });
+        commit({ ...data, build: r.state });
+      },
+
+      buildSubmit(value, responseTimeMs) {
+        const data = get().data;
+        const st = data.build;
+        const key = st && B.currentKey(st);
+        if (!st || !key || !data.learner) return;
+        const at = new Date().toISOString();
+        const r = B.submit(st, value, at, responseTimeMs);
+        if (!r.ok) return;
+        const n = r.record.attempts.length;
+        const problem = B.diagnose(r.task, value);
+        record('sentence_submitted', 'build', {
+          taskId: r.task.id,
+          patternId: r.task.patternId,
+          attemptNumber: n,
+          correct: r.attempt.correct,
+          problem,
+          hintLevel: r.attempt.hintLevel,
+          afterModel: r.attempt.afterModel,
+          responseTimeMs: r.attempt.responseTimeMs,
+        });
+        const fb = B.buildFeedbackFor(r.task, r.record)!;
+        record('sentence_feedback_viewed', 'build', { taskId: r.task.id, feedback: fb.kind, problem });
+        let next: AppState = { ...data, build: r.state };
+        next = addResponse(next, key, n, r.attempt);
+        if (r.attempt.correct && !r.attempt.afterModel) next = { ...next, vocabulary: recordSentenceUse(next.vocabulary, data.learner.learnerId, r.task.wordIds) };
+        if (r.attempt.correct) {
+          const full = n === 1 && r.attempt.hintLevel === 0;
+          next = { ...next, rewards: { ...next.rewards, xp: next.rewards.xp + (full ? XP.practiceFull : XP.practiceReduced) } };
+        }
+        commit(next);
+      },
+
+      buildNext() {
+        const data = get().data;
+        if (!data.build) return;
+        const build = B.nextTask(data.build, new Date().toISOString());
+        if (build === data.build) return;
+        let next: AppState = { ...data, build };
+        next = completeIfReady(next, 'build', B.buildReady(build), 'build_completed', { sentencesBuilt: B.correctlyBuiltCount(build), tasksDone: Object.values(build.records).filter((r) => r.closed).length }, XP.buildComplete);
+        commit(next);
+      },
     };
+
+    // Declared after `return` but hoisted: one ActivityResponse per committed attempt (spec §13).
+    function addResponse(data: AppState, activityId: string, attemptNumber: number, a: { value: string; correct: boolean; hintLevel: number; responseTimeMs: number; at: string }): AppState {
+      if (!data.session) return data;
+      const r: ActivityResponse = {
+        responseId: crypto.randomUUID(),
+        sessionId: data.session.sessionId,
+        activityId,
+        attemptNumber,
+        responseValue: a.value,
+        correct: a.correct,
+        hintLevel: a.hintLevel,
+        responseTimeMs: a.responseTimeMs,
+        createdAt: a.at,
+      };
+      return { ...data, responses: [...data.responses, r].slice(-MAX_RESPONSES) };
+    }
 
     // Declared after `return` but hoisted: completes Notice once all ten words are exposed.
     function afterExposure(next: AppState) {
