@@ -157,3 +157,8 @@ Approved by the project owner ("อนุญาตให้ merge Phase 07 เ�
 | Roles in the report come from round 1 (`pair.mission.rolesDone.p1`) | The report belongs to Player 1, whose device it is. |
 | 4 new event names: `recording_consent_changed`, `speaking_evidence_added`, `speaking_evidence_deleted`, `learning_report_exported` (40 total) | Spec §14 has no events for these actions; payloads are ids, numbers and true/false only. |
 | Teacher Dashboard is lazy-loaded (6.5 KB gzip) | Learners never download it unless `#teacher` is opened. |
+
+## Gate 08 answers (2026-12-15)
+
+The project owner accepted: (1) the rubric descriptors as a draft; (2) the criterion ≥ 11/16 with Interaction ≥ 2 and Task achievement ≥ 2; (3) the needs-support rule (first-attempt retrieval < half, first-attempt sentences < half, latest speaking score below the criterion, or the target Can-do = "Not yet"); (4) the teacher PIN as a simple device lock, not an account.
+(5) Recording consent: the owner wrote "อัดเสียงได้เลยครับ ไม่ต้องขออนุญาต". **Not yet applied**: the consent step is unchanged until the owner confirms which change is meant (PROMPT 08 and spec §17 require explicit permission). Merge into `main` not yet requested.
