@@ -11,9 +11,10 @@ import { DETAIL_KEYS, TRANSFER_FUNCTIONS } from '../learning/transfer/transfer';
 import { CAN_DO_LEVELS, PARTNER_TYPES, TRANSFER_BUDGETS } from '../missions/map01-canteen/transfer';
 import { WORD_IDS } from '../missions/map01-canteen/content';
 import { TRANSACTION_FAILURES } from '../learning/mission/transaction';
+import { CONSENT_STATUSES, EVIDENCE_MODES, MAX_EVIDENCE, PEER_CHECK_IDS, type PeerCheckId } from '../assessment/speakingEvidence';
 
 /** v2 (Phase 04): adds `encounter` and `vocabulary`. v3 (Phase 05): adds `retrieve`, `build`, `responses` and mastery dimensions. v4 (Phase 06): adds `personalise` and `pair`. */
-export const SCHEMA_VERSION = 5;
+export const SCHEMA_VERSION = 6;
 
 const isoDate = z.iso.datetime();
 
@@ -257,6 +258,27 @@ export const reviewStateSchema = z.object({
   sessionStep: z.object({ round: z.number().int().min(0) }),
 });
 
+/** Spec §13 SpeakingEvidence (Phase 08). Recordings are referenced as "local:<id>" (IndexedDB on this device); never a URL. */
+export const speakingEvidenceSchema = z.object({
+  evidenceId: z.uuid(),
+  learnerId: z.uuid(),
+  sessionId: z.uuid(),
+  mode: z.enum(EVIDENCE_MODES),
+  consentStatus: z.enum(CONSENT_STATUSES),
+  localOrRemoteReference: z.string().regex(/^local:[0-9a-f-]{36}$/).nullable(),
+  durationSeconds: z.number().int().min(0).max(60).nullable(),
+  peerChecks: z.array(z.enum(PEER_CHECK_IDS as [PeerCheckId, ...PeerCheckId[]])),
+  selfConfirmed: z.boolean(),
+  submittedAt: isoDate,
+  deletedAt: isoDate.nullable(),
+});
+export const speakingStateSchema = z.object({
+  recordingConsent: z.enum(['not-asked', 'granted', 'refused']),
+  consentAt: isoDate.nullable(),
+  evidence: z.array(speakingEvidenceSchema).max(MAX_EVIDENCE),
+  showNameToTeacher: z.boolean(),
+});
+
 export const appStateSchema = z.object({
   schemaVersion: z.literal(SCHEMA_VERSION),
   appVersion: z.string(),
@@ -277,5 +299,6 @@ export const appStateSchema = z.object({
   transfer: transferStateSchema,
   reflections: z.array(reflectionSchema).max(20),
   review: reviewStateSchema,
+  speaking: speakingStateSchema,
 });
 export type AppState = z.infer<typeof appStateSchema>;

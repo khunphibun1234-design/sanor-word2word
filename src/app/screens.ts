@@ -24,6 +24,7 @@ export const SCREENS = [
   'transferChallenge',
   'summary',
   'review',
+  'speaking',
   'report',
   'teacher',
 ] as const;
@@ -33,6 +34,8 @@ type Gate =
   | { kind: 'none' }
   | { kind: 'learner' }
   | { kind: 'stage'; stage: StageId }
+  /** Opens once a stage is COMPLETE (not just reachable). */
+  | { kind: 'completed'; stage: StageId }
   | { kind: 'mapCompleted' };
 
 export interface ScreenMeta {
@@ -60,6 +63,8 @@ export const SCREEN_META: Record<ScreenId, ScreenMeta> = {
   summary: { id: 'summary', title: 'Learning Summary', gate: { kind: 'mapCompleted' }, builtInPhase: 7 },
   /** Spaced-review queue (spec §10.2: in-app queue with last/next review dates). Not one of the §6.1 screens. */
   review: { id: 'review', title: 'Word review', gate: { kind: 'learner' }, builtInPhase: 7 },
+  /** Speaking evidence (spec §9.2): about the Lunch Mission, so it opens when Interact is complete. */
+  speaking: { id: 'speaking', title: 'Speaking evidence', gate: { kind: 'completed', stage: 'interact' }, builtInPhase: 8 },
   report: { id: 'report', title: 'Learning Report', gate: { kind: 'learner' }, builtInPhase: 8 },
   teacher: { id: 'teacher', title: 'Teacher Dashboard', gate: { kind: 'none' }, builtInPhase: 8 },
 };
@@ -84,7 +89,8 @@ export type NavError =
   | { code: 'UNKNOWN_SCREEN'; value: string }
   | { code: 'NEEDS_LEARNER'; screen: ScreenId }
   | { code: 'STAGE_LOCKED'; screen: ScreenId; stage: StageId }
-  | { code: 'MAP_NOT_COMPLETED'; screen: ScreenId };
+  | { code: 'MAP_NOT_COMPLETED'; screen: ScreenId }
+  | { code: 'STAGE_NOT_DONE'; screen: ScreenId; stage: StageId };
 
 export type NavResult = { ok: true; screen: ScreenId } | { ok: false; error: NavError };
 
@@ -103,6 +109,9 @@ export function navigate(ctx: NavContext, target: unknown): NavResult {
       return canEnter(ctx.cycle, gate.stage)
         ? { ok: true, screen: target }
         : { ok: false, error: { code: 'STAGE_LOCKED', screen: target, stage: gate.stage } };
+    case 'completed':
+      if (!ctx.hasLearner) return { ok: false, error: { code: 'NEEDS_LEARNER', screen: target } };
+      return ctx.cycle.completed[gate.stage] ? { ok: true, screen: target } : { ok: false, error: { code: 'STAGE_NOT_DONE', screen: target, stage: gate.stage } };
     case 'mapCompleted':
       if (!ctx.hasLearner) return { ok: false, error: { code: 'NEEDS_LEARNER', screen: target } };
       return ctx.cycle.mapCompleted ? { ok: true, screen: target } : { ok: false, error: { code: 'MAP_NOT_COMPLETED', screen: target } };

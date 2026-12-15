@@ -133,3 +133,27 @@ Approved by the project owner ("ทำงานที่ค้างทั้ง
 | Review events use stage `retrieve` with `mode: review`; a `review` screen is added (17 screens) | Reuses the Retrieve item types and feedback. |
 | Word learning shown as seven dimensions (meaning, audio, form, used in a sentence, in interaction, in Transfer, retained after delay), never "mastered" | PROMPT 07. |
 | Interaction word use is recorded from Phase 07 on; missions finished in 0.6.0 are not back-filled | No evidence exists to back-fill from without guessing. |
+
+## Gate 07 (2026-12-15)
+
+Approved by the project owner ("อนุญาตให้ merge Phase 07 เข้า main แล้วเริ่ม Phase 08 ครับ"). The proposed defaults were taken as accepted: review steps +1/+2/+4 days with the end-of-lesson review opening when Interact completes; the changed-details rules; evidence needs ≥ 4 steps incl. ordering food and asking the price, plus the partner's confirmation. Phase 07 merged into `main`.
+
+## Decisions made in Phase 08 (documented; the first five are asked at Gate 08)
+
+| Decision | Reason |
+|---|---|
+| **Rubric descriptors** (4 dimensions × 4 levels, `src/assessment/rubric.ts`) written for the Lunch Mission | Spec §12 names the dimensions and 16 points but not the wording. **Developer draft: needs expert review.** |
+| **Criterion** "meets the speaking target" = total ≥ 11/16 **and** Interaction ≥ 2 **and** Task achievement ≥ 2 | Shown as a project specification, not a validated cut score. Used only for the "needs support" filter. |
+| **Needs support** (developer rule): first-attempt retrieval < half (when all attempted), first-attempt sentences < half (when all attempted), latest rubric below the criterion, or the target Can-do = "Not yet" | A filter that helps the teacher look; it never changes a score. |
+| **Teacher PIN**: 4–8 digits on the device, salted SHA-256, 5 wrong → 30 s lock; being unlocked is never stored | D4 (same device + imported files). A simple lock for shared devices, not an account; stated on screen. |
+| **Recording consent wording**: optional; only if the teacher says the school allows it; stays on this device; max 60 s; listen/delete/redo; Thai line | Spec §17 needs institution/guardian procedures: the app cannot check them, so it tells the learner to ask the teacher. |
+| Speaking evidence opens after Interact completes (screen `speaking`, 18 screens; new gate kind `completed`, error `STAGE_NOT_DONE`) | Evidence is about the Lunch Mission conversation. |
+| Peer checklist: ≥ 2 of 4 observable items, plus the learner's own confirmation that the partner ticked them | Keeps the checklist meaningful without making it a test. |
+| Re-recording replaces the previous recording (the old audio is deleted); max 10 evidence items | One current recording per learner; storage stays small. |
+| Refusing or withdrawing consent deletes all recordings at once | Spec §17 "allow deletion". |
+| Evidence gives **no XP** and does not complete any stage | PROMPT 08: separate XP, mission completion and speaking assessment. |
+| Report file: progress numbers, ids and yes/no only; no free text, no audio, no card name; nickname only if the learner ticks "show my nickname" | Spec §17 data minimisation. |
+| Teacher data (`sanor-word2world:teacher`) is separate from learner data and is not erased by the learner's "Erase my data"; the teacher has their own erase | A learner on a shared device must not delete a teacher's scores. |
+| Roles in the report come from round 1 (`pair.mission.rolesDone.p1`) | The report belongs to Player 1, whose device it is. |
+| 4 new event names: `recording_consent_changed`, `speaking_evidence_added`, `speaking_evidence_deleted`, `learning_report_exported` (40 total) | Spec §14 has no events for these actions; payloads are ids, numbers and true/false only. |
+| Teacher Dashboard is lazy-loaded (6.5 KB gzip) | Learners never download it unless `#teacher` is opened. |

@@ -2249,3 +2249,275 @@ dialog.sheet-dialog::backdrop {
 .review-queue p {
   margin: 0;
 }
+
+/* Phase 08: speaking evidence, learning report, teacher dashboard */
+.way {
+  display: grid;
+  gap: var(--s3);
+  padding: var(--s3);
+  border: 2px dashed var(--line);
+  border-radius: var(--radius);
+  min-width: 0;
+}
+.consent-box ul {
+  margin: 0;
+  padding-left: 1.2em;
+  display: grid;
+  gap: var(--s1);
+}
+.recorder {
+  display: grid;
+  gap: var(--s2);
+}
+.recorder audio,
+.evidence-row audio {
+  width: 100%;
+  max-width: 100%;
+}
+.rec-live {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  font-weight: 700;
+  color: var(--red-ink);
+}
+.rec-dot {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--red);
+  animation: rec-pulse 1.2s ease-in-out infinite;
+}
+@keyframes rec-pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rec-dot {
+    animation: none;
+  }
+}
+:root[data-motion='reduce'] .rec-dot {
+  animation: none;
+}
+.evidence-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--s2);
+}
+.evidence-row {
+  display: grid;
+  gap: var(--s1);
+  padding: var(--s2) var(--s3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.unassessed {
+  padding: var(--s2) var(--s3);
+  border-left: 4px solid var(--orange);
+  background: #fff3ea;
+  border-radius: 6px;
+}
+.unassessed-tag {
+  color: var(--orange-ink);
+  white-space: normal;
+}
+
+/* Report */
+.report-page .page-inner,
+.teacher-page .page-inner {
+  max-width: 760px;
+}
+.teacher-page .page-inner {
+  max-width: 1100px;
+}
+.report-actions,
+.teacher-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+}
+.report {
+  display: grid;
+  gap: var(--s3);
+  color: var(--ink);
+  min-width: 0;
+}
+.report-brand {
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: var(--emerald-deep);
+  font-size: var(--fs-sm);
+}
+.report-brand span {
+  font-weight: 500;
+}
+.report-title {
+  font-size: var(--fs-lg);
+}
+.report-sec h3 {
+  font-size: var(--fs-md);
+  margin-bottom: var(--s1);
+}
+.report-sec ul {
+  margin: 0;
+  padding-left: 1.1em;
+  display: grid;
+  gap: 2px;
+}
+.report-dims {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s1) var(--s3);
+  margin-top: var(--s1);
+}
+.rubric-table,
+.teacher-table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: var(--fs-sm);
+}
+.rubric-table th,
+.rubric-table td,
+.teacher-table th,
+.teacher-table td {
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--control-line);
+  text-align: left;
+  vertical-align: top;
+}
+.teacher-table th,
+.teacher-table td {
+  white-space: nowrap;
+}
+.teacher-table tr[aria-selected='true'] {
+  background: var(--mint);
+}
+.report-details summary {
+  cursor: pointer;
+  font-weight: 650;
+  min-height: var(--tap);
+  display: flex;
+  align-items: center;
+}
+
+/* Teacher */
+.teacher-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: var(--s3);
+}
+.file-btn {
+  position: relative;
+  cursor: pointer;
+}
+.file-btn:focus-within {
+  outline: 3px solid var(--gold);
+  outline-offset: 2px;
+}
+.filters {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: var(--s2) var(--s3);
+  align-items: end;
+}
+.import-result {
+  margin: 0;
+  padding-left: 1.1em;
+}
+.import-result li[data-result^='T'],
+.import-result li[data-result^='N'],
+.import-result li[data-result='INVALID'] {
+  color: var(--red-ink);
+}
+.inline-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--s2);
+  align-items: end;
+}
+.inline-form .field-error {
+  grid-column: 1 / -1;
+}
+.support-list {
+  margin: 0;
+  padding-left: 0;
+  list-style: none;
+  color: var(--orange-ink);
+}
+.learner-panel,
+.rubric-form {
+  display: grid;
+  gap: var(--s3);
+  min-width: 0;
+}
+.print-only {
+  display: none;
+}
+
+@media print {
+  @page {
+    size: A4;
+    margin: 12mm;
+  }
+  html,
+  body,
+  #root,
+  .frame,
+  .page {
+    height: auto !important;
+    overflow: visible !important;
+    background: #fff !important;
+    color: #000 !important;
+  }
+  .page {
+    padding: 0 !important;
+  }
+  .no-print,
+  .skip-link,
+  .toast-region {
+    display: none !important;
+  }
+  .print-only {
+    display: block !important;
+  }
+  .ticket,
+  .card {
+    box-shadow: none !important;
+    border: 0 !important;
+    background: #fff !important;
+    padding: 0 !important;
+  }
+  .ticket::before,
+  .ticket::after {
+    display: none !important;
+  }
+  .report {
+    font-size: 10.5pt;
+    gap: 6pt;
+  }
+  .report-sec {
+    break-inside: avoid;
+  }
+  .teacher-table th,
+  .teacher-table td {
+    white-space: normal;
+  }
+}
+.report-page .page-inner,
+.teacher-page .page-inner {
+  grid-template-columns: minmax(0, 1fr);
+}
+.teacher-page .card,
+.report-page .card {
+  min-width: 0;
+}

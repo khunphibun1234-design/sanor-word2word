@@ -4,31 +4,7 @@ import { STATE_KEY, loadState, migrate } from '../../src/storage/persist';
 import * as R from '../../src/learning/retrieval/retrieval';
 import { WORD_IDS, word } from '../../src/missions/map01-canteen/content';
 import { dayKey } from '../../src/learning/review/scheduler';
-import { MemoryStore, atInteract, atPersonalise, events, named, playRound, type App } from './flowHelpers';
-
-const LEVELS = { cd0: 'can', cd1: 'can', cd2: 'with-help', cd3: 'not-yet', cd4: 'can', cd5: 'with-help' } as const;
-
-async function atTransfer() {
-  const ctx = await atInteract();
-  const s = ctx.app.getState();
-  s.joinPairRoom(ctx.app.getState().data.pair.room!.visibleCode);
-  playRound(ctx.app);
-  s.swapRoles();
-  playRound(ctx.app);
-  expect(ctx.app.getState().data.cycle.current).toBe('transfer');
-  return ctx;
-}
-
-function finishTransfer(app: App, partner: 'trusted-friend' | 'classroom' = 'trusted-friend') {
-  const s = app.getState();
-  s.transferPartner(partner);
-  s.transferDetail('place', 'night-market');
-  s.transferDetail('food', 'fried-rice');
-  if (partner === 'classroom') s.transferDetail('drink', 'iced-tea');
-  expect(s.transferPlan()).toEqual([]);
-  expect(s.transferEvidence({ functionsDone: ['greet', 'ask-first', 'order-food', 'ask-price', 'pay-thank'], partnerConfirmed: true })).toEqual([]);
-  expect(s.submitReflection(LEVELS, null)).toEqual([]);
-}
+import { LEVELS, MemoryStore, atPersonalise, atTransfer, events, finishTransfer, named, type App } from './flowHelpers';
 
 /** Answer the current review set: right on the first try, except words in `wrong`. */
 function answerReview(app: App, wrong: string[] = []) {
@@ -221,8 +197,9 @@ describe('schema v4 → v5', () => {
     delete v4.transfer;
     delete v4.reflections;
     delete v4.review;
+    delete v4.speaking;
     for (const v of Object.values(v4.vocabulary as Record<string, Record<string, unknown>>)) delete v.retainedAfterDelay;
-    expect(migrate(v4).schemaVersion).toBe(5);
+    expect(migrate(v4).schemaVersion).toBe(6);
     const store = new MemoryStore();
     store.setItem(STATE_KEY, JSON.stringify(v4));
     const r = loadState(store);

@@ -7,6 +7,7 @@ export function MenuPanel({
   onHowToPlay,
   onReview,
   onReport,
+  onSpeaking,
   onTeacher,
   onErase,
 }: {
@@ -15,6 +16,8 @@ export function MenuPanel({
   onHowToPlay(): void;
   onReview(): void;
   onReport(): void;
+  /** Null until the Lunch Mission is complete. */
+  onSpeaking: (() => void) | null;
   onTeacher(): void;
   onErase(): void;
 }) {
@@ -36,10 +39,15 @@ export function MenuPanel({
           <button type="button" className="btn btn-ghost" onClick={onReview} data-testid="menu-review">
             Review my words
           </button>
-          <button type="button" className="btn btn-ghost" onClick={onReport}>
+          {onSpeaking && (
+            <button type="button" className="btn btn-ghost" onClick={onSpeaking} data-testid="menu-speaking">
+              Show my speaking
+            </button>
+          )}
+          <button type="button" className="btn btn-ghost" onClick={onReport} data-testid="menu-report">
             My learning report
           </button>
-          <button type="button" className="btn btn-ghost" onClick={onTeacher}>
+          <button type="button" className="btn btn-ghost" onClick={onTeacher} data-testid="menu-teacher">
             Teacher dashboard
           </button>
           <button type="button" className="btn btn-ghost" onClick={() => setConfirming(true)}>

@@ -85,9 +85,20 @@ Checked: article use in the phrases (*a sandwich*, *a café*, uncountable *fried
 
 No recorded audio exists yet. The app uses the device's speech engine and asks for an **en-GB** voice. If the device has no British voice, it uses another English voice **and says so on screen** ("this device has no British voice; using en-US"), and the evidence log records the real voice language. Every clip has a visible transcript. Recorded British English MP3s can be added in `RECORDED_AUDIO` (`src/audio/audio.ts`) without code changes elsewhere (decision D5).
 
+## 5b. Speaking evidence and rubric (Phase 08)
+
+Rubric (`src/assessment/rubric.ts`): four dimensions (Pronunciation and intelligibility / การออกเสียงและความชัดเจน; Vocabulary and expressions / คำศัพท์และสำนวน; Interaction and turn-taking / การโต้ตอบและการผลัดกันพูด; Task achievement / การทำภารกิจสำเร็จ), four levels each, written as **observable behaviour in the Lunch Mission** (for example level 3 Interaction: *Asks and answers with short pauses; deals with the sold-out problem with a little help.*). No level mentions accent or native-likeness: intelligibility is the target (A1–A2).
+
+Peer checklist (4 items, EN + TH): *My partner ordered food and a drink in English.* / *My partner asked or answered about the price.* / *My partner dealt with the sold-out food.* / *I understood most of what my partner said.* Statements are about what was done, not how well.
+
+Consent text: short sentences at A2 with a Thai summary line. Checked for plain English (no "consent", "data controller", etc. in learner-facing text).
+
+**The rubric descriptors are a developer draft. They need review by an English-assessment expert, and the Thai labels need the native-speaker check.**
+
 ## 6. Open items for the project owner
 
 1. **Thai translations of the examples and clue support**: please have a Thai English teacher check them (the Thai meanings in column 3 of spec §4.2 are yours and are used unchanged).
 2. **W07 *order***: the spec's Thai meaning (สั่งอาหาร) and example (*Are you ready to order?*) are the **verb**, but the scene referent is an *order ticket* (noun). The card teaches the verb and says "In the canteen: order ticket". Acceptable, or should the referent change (for example the vendor taking an order)?
 3. **Recorded audio**: synthesised voices differ by device and some phones have no British voice. Recorded clips (20 files: 10 words + 10 examples) would make listening consistent for research use.
 4. **Thai Can-do statements and Transfer goals (Phase 07)**: developer translations; please include them in the native-speaker check.
+5. **Rubric descriptors, peer checklist and consent text (Phase 08)**: please have them reviewed (assessment expert for the descriptors and criterion; Thai teacher for the Thai lines).

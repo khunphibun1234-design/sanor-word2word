@@ -1,17 +1,18 @@
 # Privacy and data inventory (spec §17)
 
-State at Phase 07 (build 0.7.0). **Everything listed here stays on the learner's device.** The app has no server, no account and no analytics service; nothing is uploaded.
-No audio is recorded in this build. There is no public matchmaking, stranger discovery, public chat, public profile or location. Pairing is a private code between two people at the same device (`Trusted Friend/Partner`).
+State at Phase 08 (build 0.8.0). **Everything listed here stays on the device where it was made.** The app has no server, no account and no analytics service; nothing is uploaded automatically. A report file leaves the device only when the learner saves it and hands it to the teacher themselves.
+Audio is recorded only if the learner chooses the optional recording and says Yes to the consent box; recordings stay on the device and are never uploaded. There is no public matchmaking, stranger discovery, public chat, public profile or location. Pairing is a private code between two people at the same device (`Trusted Friend/Partner`).
 
 Storage: browser `localStorage` on the device, keys `sanor-word2world:state` (progress), `sanor-word2world:events` (evidence log, max 3,000, oldest dropped) and, only after unreadable data was found, `sanor-word2world:state-backup`.
-**Deletion for every row:** pause menu → "Erase my data on this device" removes all three keys. Clearing the browser's site data or uninstalling the app does the same.
+Recordings: IndexedDB database `sanor-word2world-audio` (store `recordings`). Teacher data: `localStorage` key `sanor-word2world:teacher` (and `-backup` only after unreadable teacher data was found).
+**Deletion for every learner row:** pause menu → "Erase my data on this device" removes all three keys **and every recording**. Clearing the browser's site data or uninstalling the app does the same.
 
 | Field | Purpose | Storage | Retention | Deletion |
 |---|---|---|---|---|
 | `learner.learnerId` | Random pseudonymous ID (UUID) that links progress and evidence. Not derived from the person | state | Until erased | Erase my data |
 | `learner.displayName` (optional nickname, ≤ 30 chars) | Greeting on screen | state | Until erased | Erase my data, or edit the learner card |
 | `learner.languageLevel` | Choose A1/A2 support | state | Until erased | Erase my data |
-| `learner.classCode`, `studentNumber` | Defined for the teacher report (Phase 08). **Not asked for in this build** | state (empty) | — | — |
+| `learner.classCode`, `studentNumber` | Defined in the spec. **Not asked for from learners**: the teacher types a class code in the dashboard instead (row below) | state (empty) | — | — |
 | `session` (sessionId, map, versions, start time, device category phone/tablet/desktop) | Group evidence by session; know which build produced it | state | Until erased | Erase my data |
 | `cycle`, `rewards` (XP, stars) | Progress and motivation. Not assessment | state | Until erased | Erase my data |
 | `settings` (motion, contrast, text size, sound) | Accessibility | state | Until erased | Erase my data |
@@ -30,10 +31,22 @@ Storage: browser `localStorage` on the device, keys `sanor-word2world:state` (pr
 | `review` (per word: step, due day, review results; current session) | Spaced review queue | state | Until erased | Erase my data |
 | Evidence events (spec §14) | Learning evidence for the future teacher report | events key. Payload values are ids, codes, numbers and true/false only, enforced by `payloadSchema` (string values must match `[A-Za-z0-9_.:-]`, ≤ 64) | Until erased; oldest dropped after 3,000 | Erase my data |
 | `state-backup` | Copy of unreadable data so the learner can download it before a reset | backup key, only if a reset was needed | Until erased or the next reset | Erase my data |
+| `speaking.recordingConsent`, `consentAt` | Whether the learner said Yes or No to the optional recording | state; event `recording_consent_changed` (`choice`, `recordingsDeleted`) | Until erased | Erase my data; "Stop recording and delete my recording" sets it to refused |
+| `speaking.evidence[]` (mode, consent status, duration, peer-check ids, self-confirmed, time, `local:<id>` reference, deleted time) | Speaking evidence for the teacher; **not a score** | state (max 10); events record mode, counts and true/false only | Until erased | Delete button per item; Erase my data |
+| **Speaking recording** (audio, ≤ 60 s, browser format WebM/MP4) | Lets the teacher listen on the learner's device | IndexedDB on this device only. **Never uploaded, never in events, never in the report file** | Until deleted, re-recorded (old one deleted), consent withdrawn or erased | Delete (with confirmation); record again; "Stop recording and delete my recording"; Erase my data |
+| `speaking.showNameToTeacher` | The learner's choice to put their nickname in the report file | state | Until erased | Untick; Erase my data |
+| **Learner report file** (`word2world-<8 chars of id>-<date>.json`) | Progress for the teacher: numbers, ids, yes/no; nickname only if ticked. **No free text, no audio, no card name, no note, no comment** | Downloaded by the learner; then wherever they put it | Controlled by the learner and teacher | Delete the file; the teacher can remove the learner from the dashboard |
+| Teacher store: imported reports, `classCode` (typed by the teacher), source, update time | The teacher's class roster | `sanor-word2world:teacher` on the teacher's device (max 200 learners) | Until the teacher removes the learner or erases | Remove learner; "Erase teacher data" |
+| Teacher store: rubric scores (first, latest), basis, assessor id `T-XXXXXX` (random), time, assessment note | Formal speaking assessment by the teacher | teacher key only. **Never in learner state or events** | Until removed or erased | Remove learner; Erase teacher data |
+| Teacher note (≤ 300 chars, letters/numbers/simple punctuation) | The teacher's own note | teacher key only | Until changed or erased | Clear the note; Erase teacher data |
+| Teacher PIN | Keeps learners out of the scores on a shared device | **Not stored.** Only a random salt and SHA-256 hash; failed-try count and lock time | Until erased | Erase teacher data |
+| CSV / printed class list | The teacher's own export | Downloaded/printed by the teacher; nicknames only if the learner allowed it **and** the teacher ticks "include nicknames" | Controlled by the teacher | — |
 
 ## What is never collected
 
-Real names (the nickname and card name are optional and may be invented), contact details, photos, voice or audio, location, contacts, device identifiers, advertising IDs, free text inside evidence events, the raw room token.
+Real names (the nickname and card name are optional and may be invented), contact details, photos, voice or audio, location, contacts, device identifiers, advertising IDs, free text inside evidence events, the raw room token, the teacher PIN in clear. Voice is recorded **only** with the learner's explicit Yes and stays on the device.
+
+School procedure (spec §17): the app cannot check whether a school or guardian has allowed recording. The consent box tells the learner to record only if their teacher says the school allows it, and the two other ways (teacher observation, partner checklist) always work without recording.
 
 ## Tests that guard this
 
@@ -41,3 +54,7 @@ Real names (the nickname and card name are optional and may be invented), contac
 - Unit `missionFlow.test.ts`: personalise and pairing events contain no card name, note, code, token or hash; the room is closed after the mission.
 - Unit `pairRoom.test.ts`: only the token hash is stored; wrong-code lock; expiry.
 - E2E `interact.spec.ts`: card name and note absent from the event log; code absent from events and from the page after hiding; private cards unmounted after hiding and when the app goes to the background; no history entries.
+- Unit `assessment.test.ts` / `speakingFlow.test.ts`: refusing permission deletes every recording; re-recording replaces (and deletes) the old audio; erase my data clears the audio store; the export file has no free text, no audio and no nickname unless the learner allows it.
+- Unit `dashboard.test.ts`: invalid report files are refused without importing any part; no names in the CSV unless asked; CSV formula guard; only a salted PIN hash is stored.
+- E2E `speaking.spec.ts`: no network request during recording, saving and playback; export file has no free text; withdrawing consent empties IndexedDB.
+- E2E `teacher.spec.ts`: PIN absent from storage; unlocking not remembered after reload.
