@@ -23,6 +23,7 @@ export const SCREENS = [
   'roleSwap',
   'transferChallenge',
   'summary',
+  'review',
   'report',
   'teacher',
 ] as const;
@@ -57,6 +58,8 @@ export const SCREEN_META: Record<ScreenId, ScreenMeta> = {
   roleSwap: { id: 'roleSwap', title: 'Swap roles', gate: { kind: 'stage', stage: 'interact' }, builtInPhase: 6 },
   transferChallenge: { id: 'transferChallenge', title: 'Transfer Challenge', gate: { kind: 'stage', stage: 'transfer' }, builtInPhase: 7 },
   summary: { id: 'summary', title: 'Learning Summary', gate: { kind: 'mapCompleted' }, builtInPhase: 7 },
+  /** Spaced-review queue (spec §10.2: in-app queue with last/next review dates). Not one of the §6.1 screens. */
+  review: { id: 'review', title: 'Word review', gate: { kind: 'learner' }, builtInPhase: 7 },
   report: { id: 'report', title: 'Learning Report', gate: { kind: 'learner' }, builtInPhase: 8 },
   teacher: { id: 'teacher', title: 'Teacher Dashboard', gate: { kind: 'none' }, builtInPhase: 8 },
 };

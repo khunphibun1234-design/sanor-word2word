@@ -11,7 +11,11 @@ import type { EventPayload, EvidenceEventName } from '../evidence/eventContract'
 import { createRecorder, type EvidenceRecorder } from '../evidence/recorder';
 import { completeStage, enterStage, frontier, STAGE_META, type StageId } from '../learning/cycle/wordLinkLife';
 import { encounterReady, exploredCount, predict, viewClue, type Prediction } from '../learning/encounter/encounter';
-import { exposedCount, noticeReady, openCard, recordAudio, recordExampleDwell, recordRetrieval, recordSentenceUse } from '../learning/vocabulary/exposure';
+import { exposedCount, noticeReady, openCard, recordAudio, recordExampleDwell, recordInteractionUse, recordRetention, recordRetrieval, recordSentenceUse, recordTransferUse } from '../learning/vocabulary/exposure';
+import { afterImmediate, dueWords, openLessonEnd, recordReview } from '../learning/review/scheduler';
+import * as T from '../learning/transfer/transfer';
+import type { TransferDetails } from '../learning/transfer/transfer';
+import type { CanDoId, CanDoLevel, PartnerType } from '../missions/map01-canteen/transfer';
 import * as R from '../learning/retrieval/retrieval';
 import * as B from '../learning/build/builder';
 import * as M from '../learning/mission/mission';
@@ -60,12 +64,12 @@ export interface AppStore {
   // Stage 3 Retrieve
   /** Create the retrieval set if there is none (stored, so a reload resumes the same items). */
   ensureRetrieve(): void;
-  retrievalItemShown(): void;
-  retrievalHint(): void;
-  retrievalAudioFallback(): void;
-  retrievalAnswer(value: string, responseTimeMs: number): void;
-  retrievalRetry(): void;
-  retrievalNext(): void;
+  retrievalItemShown(which?: PracticeKind): void;
+  retrievalHint(which?: PracticeKind): void;
+  retrievalAudioFallback(which?: PracticeKind): void;
+  retrievalAnswer(value: string, responseTimeMs: number, which?: PracticeKind): void;
+  retrievalRetry(which?: PracticeKind): void;
+  retrievalNext(which?: PracticeKind): void;
   /** A new round with new order (replay). Only after a finished round. */
   retrievalReplay(): void;
   // Stage 4 Build
@@ -89,9 +93,26 @@ export interface AppStore {
   missionConfirm(value: string): void;
   missionReveal(): void;
   swapRoles(): void;
+  // Stage 7 Transfer (Phase 07)
+  transferPartner(type: PartnerType): void;
+  transferDetail<K extends keyof TransferDetails>(key: K, value: TransferDetails[K]): void;
+  /** Confirm the plan (≥ 2 changed details). Returns the errors, or [] when saved. */
+  transferPlan(): T.PlanError[];
+  transferShowSentences(): void;
+  transferEvidence(e: { functionsDone: T.TransferFunction[]; partnerConfirmed: boolean }): T.EvidenceError[];
+  /** Can-do reflection. `comment` must already be cleaned with `cleanText(…, 'comment')`. Completes Transfer and the map. */
+  submitReflection(levels: Partial<Record<CanDoId, CanDoLevel>>, comment: string | null): T.ReflectionError[];
+  // Spaced review (spec §10.2)
+  /** Start (or resume) a review of the words due today. False when nothing is due. */
+  startReview(): boolean;
+  closeReview(): void;
   /** Read-only access to the local evidence log (tests, teacher export later). */
   evidence: EvidenceRecorder;
 }
+
+/** Which practice set a retrieval action works on: Stage 3 Retrieve, or a spaced review session. */
+export const REFLECTION_BADGE = 'map01-reflection';
+export type PracticeKind = 'retrieve' | 'review';
 
 export function describeNavError(e: NavError): string {
   switch (e.code) {
@@ -153,6 +174,11 @@ export const createAppStore = (storage: KeyValueStore | null = browserStore()) =
       const session = data.session ? { ...data.session, currentStage: r.state.current } : null;
       return { ...data, cycle: r.state, session, rewards: { ...data.rewards, xp: data.rewards.xp + xp } };
     };
+
+    const practiceSet = (data: AppState, which: PracticeKind) => (which === 'review' ? data.review.session : data.retrieve);
+    const putPractice = (data: AppState, which: PracticeKind, st: R.RetrieveState): AppState => (which === 'review' ? { ...data, review: { ...data.review, session: st } } : { ...data, retrieve: st });
+    /** Review items are retrieval evidence too; the payload says it was a spaced review and which step. */
+    const modeOf = (data: AppState, which: PracticeKind, wordId: WordId): EventPayload => (which === 'review' ? { mode: 'review', reviewStep: data.review.words[wordId]?.step ?? null } : {});
 
     return {
       boot: 'loading',
@@ -323,45 +349,48 @@ export const createAppStore = (storage: KeyValueStore | null = browserStore()) =
         commit({ ...data, retrieve: R.createRetrieveSet(data.session.sessionId, 1) });
       },
 
-      retrievalItemShown() {
+      retrievalItemShown(which = 'retrieve') {
         const data = get().data;
-        const st = data.retrieve;
+        const st = practiceSet(data, which);
         const item = st && R.currentItem(st);
         if (!st || !item || R.recordOf(st, item.id).startedAt) return;
-        record('retrieval_item_started', 'retrieve', { itemId: item.id, wordId: item.wordId, itemType: item.type, revisit: item.revisit, round: st.round });
-        commit({ ...data, retrieve: R.startItem(st, new Date().toISOString()) });
+        record('retrieval_item_started', 'retrieve', { itemId: item.id, wordId: item.wordId, itemType: item.type, revisit: item.revisit, round: st.round, ...modeOf(data, which, item.wordId) });
+        commit(putPractice(data, which, R.startItem(st, new Date().toISOString())));
       },
 
-      retrievalHint() {
+      retrievalHint(which = 'retrieve') {
         const data = get().data;
-        const st = data.retrieve;
+        const st = practiceSet(data, which);
         const item = st && R.currentItem(st);
         if (!st || !item) return;
         const r = R.requestHint(st);
         if (!r) return;
-        record('hint_requested', 'retrieve', { activityId: item.id, wordId: item.wordId, level: r.level });
-        commit({ ...data, retrieve: r.state });
+        record('hint_requested', 'retrieve', { activityId: item.id, wordId: item.wordId, level: r.level, ...modeOf(data, which, item.wordId) });
+        commit(putPractice(data, which, r.state));
       },
 
-      retrievalAudioFallback() {
+      retrievalAudioFallback(which = 'retrieve') {
         const data = get().data;
-        if (!data.retrieve) return;
-        commit({ ...data, retrieve: R.chooseAudioFallback(data.retrieve) });
+        const st = practiceSet(data, which);
+        if (!st) return;
+        commit(putPractice(data, which, R.chooseAudioFallback(st)));
       },
 
-      retrievalAnswer(raw, responseTimeMs) {
+      retrievalAnswer(raw, responseTimeMs, which = 'retrieve') {
         const data = get().data;
-        const st = data.retrieve;
+        const st = practiceSet(data, which);
         const item = st && R.currentItem(st);
         if (!st || !item || !data.learner) return;
         // Typed answers are kept only as a normalised a–z word; anything else is stored as "other" (no free text).
         const value = item.type === 'typed-recall' ? (/^[a-z]{1,20}$/.test(R.normaliseTyped(raw)) ? R.normaliseTyped(raw) : 'other') : raw;
-        const at = new Date().toISOString();
+        const now = new Date();
+        const at = now.toISOString();
         const r = R.commit(st, value, at, responseTimeMs);
         if (!r.ok) return;
         const n = r.record.attempts.length;
         const rec = r.record;
         const fallback = item.type === 'audio-to-word' && rec.audioFallback;
+        const mode = modeOf(data, which, item.wordId);
         record('retrieval_answered', 'retrieve', {
           itemId: item.id,
           wordId: item.wordId,
@@ -372,36 +401,51 @@ export const createAppStore = (storage: KeyValueStore | null = browserStore()) =
           afterModel: r.attempt.afterModel,
           responseTimeMs: r.attempt.responseTimeMs,
           modality: item.type === 'audio-to-word' ? (fallback ? 'text-fallback' : 'audio') : 'text',
+          ...mode,
         });
         const fb = R.feedbackFor(rec)!;
-        record('retrieval_feedback_viewed', 'retrieve', { itemId: item.id, feedback: fb.kind });
+        record('retrieval_feedback_viewed', 'retrieve', { itemId: item.id, feedback: fb.kind, ...mode });
         const unaidedFirst = n === 1 && r.attempt.correct && r.attempt.hintLevel === 0;
         const dimension = fallback ? 'meaningRecognised' : R.TYPE_DIMENSION[item.type];
-        let next: AppState = { ...data, retrieve: r.state, vocabulary: recordRetrieval(data.vocabulary, data.learner.learnerId, item.wordId, { correct: r.attempt.correct, at, unaidedFirst, dimension }) };
+        let next: AppState = putPractice(data, which, r.state);
+        next = { ...next, vocabulary: recordRetrieval(next.vocabulary, data.learner.learnerId, item.wordId, { correct: r.attempt.correct, at, unaidedFirst, dimension }) };
+        if (which === 'review' && n === 1) {
+          // The first attempt decides the next review date (spec §10.2).
+          const w = next.review.words[item.wordId];
+          if (w) {
+            const rv = recordReview(w, unaidedFirst, now);
+            next = { ...next, review: { ...next.review, words: { ...next.review.words, [item.wordId]: rv.word } }, vocabulary: recordRetention(next.vocabulary, data.learner.learnerId, item.wordId, at, rv.retained) };
+            record('review_scheduled', 'retrieve', { wordId: item.wordId, reviewed: w.step, correct: unaidedFirst, nextStep: rv.word.step, dueOn: rv.word.dueOn, retained: rv.retained });
+          }
+        }
         next = addResponse(next, item.id, n, { ...r.attempt });
         if (r.attempt.correct) next = { ...next, rewards: { ...next.rewards, xp: next.rewards.xp + (unaidedFirst ? XP.practiceFull : XP.practiceReduced) } };
         commit(next);
       },
 
-      retrievalRetry() {
+      retrievalRetry(which = 'retrieve') {
         const data = get().data;
-        const st = data.retrieve;
+        const st = practiceSet(data, which);
         const item = st && R.currentItem(st);
         if (!st || !item) return;
         const rec = R.recordOf(st, item.id);
         if (rec.closed || rec.attempts.length === 0) return;
-        record('retrieval_retried', 'retrieve', { itemId: item.id, wordId: item.wordId, attemptNumber: rec.attempts.length + 1, modelShown: R.modelShown(rec) });
+        record('retrieval_retried', 'retrieve', { itemId: item.id, wordId: item.wordId, attemptNumber: rec.attempts.length + 1, modelShown: R.modelShown(rec), ...modeOf(data, which, item.wordId) });
       },
 
-      retrievalNext() {
+      retrievalNext(which = 'retrieve') {
         const data = get().data;
-        if (!data.retrieve) return;
-        const retrieve = R.next(data.retrieve, new Date().toISOString());
-        if (retrieve === data.retrieve) return;
-        let next: AppState = { ...data, retrieve };
-        if (retrieve.finishedAt) {
-          const sum = R.summarise(retrieve);
-          next = completeIfReady(next, 'retrieve', true, 'retrieve_completed', { items: sum.items, firstAttemptCorrect: sum.firstAttemptCorrect, unaidedFirstAttempt: sum.unaidedFirstAttempt, hintsUsed: sum.hintsUsed, round: retrieve.round }, XP.retrieveComplete);
+        const st = practiceSet(data, which);
+        if (!st) return;
+        const moved = R.next(st, new Date().toISOString());
+        if (moved === st) return;
+        let next: AppState = putPractice(data, which, moved);
+        if (which === 'retrieve' && moved.finishedAt) {
+          const sum = R.summarise(moved);
+          const before = next;
+          next = completeIfReady(next, 'retrieve', true, 'retrieve_completed', { items: sum.items, firstAttemptCorrect: sum.firstAttemptCorrect, unaidedFirstAttempt: sum.unaidedFirstAttempt, hintsUsed: sum.hintsUsed, round: moved.round }, XP.retrieveComplete);
+          // Retrieve is the immediate review (spec §10.2); every word now waits for the end-of-lesson review.
+          if (next !== before) next = { ...next, review: { ...next.review, words: afterImmediate(next.review.words, moved.finishedAt) } };
         }
         commit(next);
       },
@@ -411,6 +455,23 @@ export const createAppStore = (storage: KeyValueStore | null = browserStore()) =
         const st = data.retrieve;
         if (!st || !st.finishedAt || !data.session) return;
         commit({ ...data, retrieve: R.createRetrieveSet(data.session.sessionId, st.round + 1) });
+      },
+
+      startReview() {
+        const data = get().data;
+        if (!data.session || !data.learner) return false;
+        if (data.review.session && !data.review.session.finishedAt) return true;
+        const due = dueWords(data.review.words, new Date());
+        if (due.length === 0) return false;
+        const round = data.review.sessionStep.round + 1;
+        commit({ ...data, review: { ...data.review, session: R.createReviewSet(data.learner.learnerId, due, round), sessionStep: { round } } });
+        return true;
+      },
+
+      closeReview() {
+        const data = get().data;
+        if (!data.review.session?.finishedAt) return;
+        commit({ ...data, review: { ...data.review, session: null } });
       },
 
       ensureBuild() {
@@ -587,6 +648,8 @@ export const createAppStore = (storage: KeyValueStore | null = browserStore()) =
         let next: AppState = { ...data, pair: { ...data.pair, mission: r.state.mission } };
         next = addResponse(next, `M${round.round}-${t.turnId}-${t.seq}`, n, { value, correct: r.state.correct, hintLevel: t.hintLevel, responseTimeMs: 0, at });
         if (r.state.correct) next = { ...next, rewards: { ...next.rewards, xp: next.rewards.xp + XP.speakingTurn } };
+        // Words really used in a turn the listener understood (spec §10.3). A revealed turn does not count.
+        if (r.state.correct && data.learner) next = { ...next, vocabulary: recordInteractionUse(next.vocabulary, data.learner.learnerId, M.turnWords(t.turnId, value)) };
         commit(afterTurn(next, m));
       },
 
@@ -614,6 +677,106 @@ export const createAppStore = (storage: KeyValueStore | null = browserStore()) =
         record('role_assigned', 'interact', { round: 2, player: 'p1', role: 'vendor' });
         commit({ ...data, pair: { ...data.pair, mission: r.state } });
       },
+
+      transferPartner(type) {
+        const data = get().data;
+        if (!data.learner || !data.cycle.completed.interact) return;
+        record('transfer_partner_selected', 'transfer', { partnerType: type, classroom: type === 'classroom' });
+        commit({ ...data, transfer: { ...data.transfer, partnerType: type, plannedAt: null } });
+      },
+
+      transferDetail(key, value) {
+        const data = get().data;
+        if (!data.learner || data.transfer.evidence) return;
+        commit({ ...data, transfer: { ...data.transfer, details: { ...data.transfer.details, [key]: value }, plannedAt: null } });
+      },
+
+      transferPlan() {
+        const data = get().data;
+        const t = data.transfer;
+        const personal = data.personalise.choices?.budget ?? null;
+        const errors = T.checkPlan(t.partnerType, t.details, personal);
+        if (errors.length || !t.partnerType) return errors.length ? errors : ['NO_PARTNER'];
+        const changed = T.changedDetails(t.partnerType, t.details, personal);
+        record('transfer_details_changed', 'transfer', {
+          changedCount: changed.length,
+          changed: changed.join('.'),
+          partnerType: t.partnerType,
+          place: t.details.place,
+          food: t.details.food,
+          drink: t.details.drink,
+          budget: t.details.budget,
+          soldOut: t.details.soldOut,
+        });
+        commit({ ...data, transfer: { ...t, plannedAt: new Date().toISOString() } });
+        return [];
+      },
+
+      transferShowSentences() {
+        const data = get().data;
+        if (!data.transfer.plannedAt || data.transfer.sentencesShown) return;
+        record('hint_requested', 'transfer', { activityId: 'transfer-talk-card', level: 2 });
+        commit({ ...data, transfer: { ...data.transfer, sentencesShown: true } });
+      },
+
+      transferEvidence(e) {
+        const data = get().data;
+        const t = data.transfer;
+        if (!data.learner || !t.plannedAt || !t.partnerType) return ['NOT_PLANNED'];
+        if (t.evidence) return [];
+        const steps = T.talkCard(t.details);
+        const errors = T.checkEvidence(steps, e);
+        if (errors.length) return errors;
+        const evidence: T.TransferEvidence = { mode: t.partnerType === 'classroom' ? 'classroom' : 'partner', functionsDone: T.TRANSFER_FUNCTIONS.filter((f) => e.functionsDone.includes(f)), partnerConfirmed: true, talkCardUsed: t.sentencesShown, addedAt: new Date().toISOString() };
+        record('transfer_evidence_added', 'transfer', {
+          mode: evidence.mode,
+          partnerType: t.partnerType,
+          functions: evidence.functionsDone.length,
+          functionsDone: evidence.functionsDone.join('.'),
+          partnerConfirmed: true,
+          talkCardUsed: evidence.talkCardUsed,
+        });
+        const vocabulary = recordTransferUse(data.vocabulary, data.learner.learnerId, T.wordsUsed(steps, evidence.functionsDone));
+        // Transfer challenge: a star (spec §11). The classroom activity earns exactly the same.
+        const rewards = { ...data.rewards, xp: data.rewards.xp + XP.transferEvidence, stars: Math.min(3, data.rewards.stars + 1) };
+        commit({ ...data, vocabulary, rewards, transfer: { ...t, evidence } });
+        return [];
+      },
+
+      submitReflection(levels, comment) {
+        const data = get().data;
+        const t = data.transfer;
+        if (!data.learner || !data.session || !t.evidence || !t.partnerType) return ['INCOMPLETE'];
+        const errors = T.checkReflection(levels);
+        if (errors.length) return errors;
+        const canDo = levels as Record<CanDoId, CanDoLevel>;
+        const reflection: T.Reflection = {
+          reflectionId: crypto.randomUUID(),
+          learnerId: data.learner.learnerId,
+          sessionId: data.session.sessionId,
+          canDoResponses: { cd0: canDo.cd0, cd1: canDo.cd1, cd2: canDo.cd2, cd3: canDo.cd3, cd4: canDo.cd4, cd5: canDo.cd5 },
+          transferPartnerType: t.partnerType,
+          changedDetails: T.changedDetails(t.partnerType, t.details, data.personalise.choices?.budget ?? null),
+          learnerComment: comment,
+          submittedAt: new Date().toISOString(),
+        };
+        // The self-assessment is stored apart from XP and from any score; the comment never goes into evidence.
+        let next: AppState = { ...data, reflections: [...data.reflections, reflection].slice(-20) };
+        const payload: EventPayload = { ...reflection.canDoResponses, commentProvided: comment !== null, partnerType: t.partnerType, reflectionNumber: next.reflections.length };
+        if (!data.cycle.completed.transfer) {
+          next = completeIfReady(next, 'transfer', true, 'can_do_reflected', payload, XP.reflection);
+          // Reflection: a completion badge (spec §11), whatever the answers are.
+          if (!next.rewards.badges.includes(REFLECTION_BADGE)) next = { ...next, rewards: { ...next.rewards, badges: [...next.rewards.badges, REFLECTION_BADGE] } };
+          if (next.cycle.mapCompleted) {
+            record('map_completed', 'transfer', { stagesCompleted: 7, stars: next.rewards.stars, partnerType: t.partnerType });
+            if (next.session) next = { ...next, session: { ...next.session, completedAt: new Date().toISOString() } };
+          }
+        } else {
+          record('can_do_reflected', 'transfer', payload);
+        }
+        commit(next);
+        return [];
+      },
     };
 
     // Declared after `return` but hoisted: evidence when a round ends, and Interact completion when both roles are done.
@@ -634,8 +797,12 @@ export const createAppStore = (storage: KeyValueStore | null = browserStore()) =
       if (next.pair.room) next = { ...next, pair: { ...next.pair, room: pairService.closeRoom(next.pair.room) } };
       const turns = m.rounds.flatMap((x) => x.turns);
       const done = completeIfReady(next, 'interact', M.bothRolesDone(m), 'interact_completed', { rounds: m.rounds.length, turns: turns.length, revealedTurns: turns.filter((t) => t.revealed).length }, XP.interactComplete);
+      if (done === next) return done;
+      // Near the end of the lesson: the end-of-lesson review becomes due (spec §10.2).
+      const lessonEnd = openLessonEnd(done.review.words, new Date());
+      for (const id of lessonEnd.scheduled) record('review_scheduled', 'interact', { wordId: id, nextStep: 'lesson-end', dueOn: lessonEnd.words[id]!.dueOn });
       // Both roles completed: a star (spec §11), motivation only.
-      return done === next ? done : { ...done, rewards: { ...done.rewards, stars: Math.min(3, done.rewards.stars + 1) } };
+      return { ...done, review: { ...done.review, words: lessonEnd.words }, rewards: { ...done.rewards, stars: Math.min(3, done.rewards.stars + 1) } };
     }
 
     // Declared after `return` but hoisted: one ActivityResponse per committed attempt (spec §13).

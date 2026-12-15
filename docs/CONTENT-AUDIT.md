@@ -75,6 +75,12 @@ Other Phase 06 text: Customer card lines ("You have 50 baht.", "You do not want 
 Personal sentences on the card preview are built from data: "I’d like {meal}, please." and "Can I have {drink}?" (P01, P02).
 **The Thai goals need the same native-speaker check** as the Phase 04–05 Thai (open item 1). "แม่ค้า/พ่อค้า" is used to avoid choosing a gender for the vendor.
 
+## 4d. Text written for Phase 07 (`transfer.ts`, talk card, reflection)
+
+Partner labels: Classmate, Parent/Guardian, **Trusted Friend/Partner** (neutral label, spec §17), M.1 Junior Buddy, M.3–6 Senior Buddy, Classroom activity, each with Thai and a one-line idea. Places, 8 foods and 6 drinks with noun phrases built for frames (*I’d like fried rice, please.* / *Can I have iced tea, please?* / *Do you have a sandwich?* / *Sorry, a sandwich is sold out.*). Talk-card goals are imperatives at A1–A2 (*Ask if it is spicy.*). Can-do: the target statement and five supporting statements from spec §3.2, unchanged in English, with developer Thai; levels *Yes, I can / With some help / Not yet*.
+
+Checked: article use in the phrases (*a sandwich*, *a café*, uncountable *fried rice*, *iced tea*); *Sorry, ___ is sold out.* is only filled with singular or uncountable items. **The Thai Can-do lines are a developer translation and need the native-speaker check.**
+
 ## 5. Audio
 
 No recorded audio exists yet. The app uses the device's speech engine and asks for an **en-GB** voice. If the device has no British voice, it uses another English voice **and says so on screen** ("this device has no British voice; using en-US"), and the evidence log records the real voice language. Every clip has a visible transcript. Recorded British English MP3s can be added in `RECORDED_AUDIO` (`src/audio/audio.ts`) without code changes elsewhere (decision D5).
@@ -84,3 +90,4 @@ No recorded audio exists yet. The app uses the device's speech engine and asks f
 1. **Thai translations of the examples and clue support**: please have a Thai English teacher check them (the Thai meanings in column 3 of spec §4.2 are yours and are used unchanged).
 2. **W07 *order***: the spec's Thai meaning (สั่งอาหาร) and example (*Are you ready to order?*) are the **verb**, but the scene referent is an *order ticket* (noun). The card teaches the verb and says "In the canteen: order ticket". Acceptable, or should the referent change (for example the vendor taking an order)?
 3. **Recorded audio**: synthesised voices differ by device and some phones have no British voice. Recorded clips (20 files: 10 words + 10 examples) would make listening consistent for research use.
+4. **Thai Can-do statements and Transfer goals (Phase 07)**: developer translations; please include them in the native-speaker check.

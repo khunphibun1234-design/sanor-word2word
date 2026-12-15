@@ -12,6 +12,8 @@
  * confirmations the answer is revealed and the turn closes as "revealed".
  */
 import { TURN_ORDER, turn, type Role, type Turn } from '../../missions/map01-canteen/interaction';
+import type { WordId } from '../../missions/map01-canteen/content';
+import { itemOption, optionWords } from '../../missions/map01-canteen/transfer';
 import type { CustomerCard } from '../personalise/personalise';
 import { DRINK_IDS, MEAL_IDS, isAvailable, menuItem, total, validateTransaction, type TransactionFailure } from './transaction';
 
@@ -286,4 +288,25 @@ export function initiations(r: RoundState): Record<Role, number> {
   const out: Record<Role, number> = { customer: 0, vendor: 0 };
   for (const t of r.turns) if (t.closed) out[t.speaker]++;
   return out;
+}
+
+/**
+ * Target words a correctly confirmed turn used (spec §10.3 "used in paired
+ * interaction"). Only words that are really in the sentence: the item asked
+ * for or offered, "spicy" in the spice check, "change" when giving change.
+ */
+export function turnWords(turnId: string, value: string): WordId[] {
+  switch (turnId) {
+    case 'T03':
+    case 'T05':
+    case 'T08':
+      return optionWords(itemOption(value));
+    case 'T06':
+    case 'T07':
+      return ['W06'];
+    case 'T12':
+      return ['W09'];
+    default:
+      return [];
+  }
 }

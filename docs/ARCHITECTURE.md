@@ -1,4 +1,4 @@
-# Architecture (as implemented at Phase 06)
+# Architecture (as implemented at Phase 07)
 
 Status words: **implemented** = code exists and is tested; **specified** = designed in `PHASE-01-GAP-ANALYSIS.md`, not built.
 
@@ -14,7 +14,8 @@ Status words: **implemented** = code exists and is tested; **specified** = desig
 | Domain: content lock, vocabulary exposure | Implemented | `missions/map01-canteen/content.ts`, `learning/vocabulary/exposure.ts` |
 | Domain: sentence tasks, mission rules | Implemented (Phases 05–06) | `learning/build/`, `learning/mission/`, `learning/personalise/`, `missions/map01-canteen/interaction.ts` |
 | Domain: pair rooms | Implemented locally behind an interface; real-time adapter is a refusing stub | `pair/pairRoom.ts` |
-| Domain: assessment, review | Specified (Phases 07–08) | — |
+| Domain: transfer, reflection, spaced review | Implemented (Phase 07) | `learning/transfer/`, `learning/review/scheduler.ts`, `missions/map01-canteen/transfer.ts` |
+| Domain: teacher assessment | Specified (Phase 08) | — |
 | Evidence: event contract + local log | Implemented | `evidence/eventContract.ts`, `evidence/recorder.ts` |
 | Audio: recorded clip → en-GB speech → transcript | Implemented (no recordings yet) | `audio/audio.ts`, `audio/useAudio.ts` |
 | Infrastructure: local storage | Implemented (versioned, migrations, safe reset) | `storage/persist.ts` |
@@ -120,3 +121,12 @@ A stage is completed only through `completeIfReady` in the store, which records 
 - Store actions: `setChoice`, `generateMissionCard`, `confirmMissionCard`, `createPairRoom`, `joinPairRoom`, `briefingNext`, `missionHint`, `missionSpoken`, `missionConfirm`, `missionReveal`, `swapRoles`. Each records its event first; `afterTurn` records the round result and role completion, closes the room and completes Interact through `completeIfReady` when both players have done both roles.
 - UI: `screens/interact/PersonaliseScreen.tsx`, `InteractScreen.tsx` (pair intro → code → join → briefing with hide-and-handoff → board speak/listen → round done → swap → complete), `RoleCards.tsx`. Whether a card is visible is **component state only**: never stored, unmounted when hidden, hidden on `visibilitychange`, and no history entries are pushed.
 
+## Transfer, reflection and spaced review (Phase 07)
+
+- Schema v5 adds `transfer` (partner type, details, plan time, sentences shown, evidence), `reflections` (max 20), `review` (`words`: step, due day, reviews; `session`; round) and `vocabulary.retainedAfterDelay`. `MIGRATIONS[4]` rebuilds review steps from the stages already completed.
+- `missions/map01-canteen/transfer.ts`: Zod-validated partner types, places, foods, drinks, budgets, Can-do statements (EN + TH) and the Map 01 baseline.
+- `learning/transfer/transfer.ts`: `changedDetails`, `checkPlan`, `talkCard`, `checkEvidence`, `wordsUsed`, `checkReflection`. Pure.
+- `learning/review/scheduler.ts`: steps immediate → lesson-end → day-1 → day-3 → day-7; `afterImmediate`, `openLessonEnd`, `recordReview`, `dueWords`, `queue`, `nextDueDay`. Day keys are local `YYYY-MM-DD`. `retrieval.createReviewSet` builds one item per due word.
+- `learning/vocabulary/exposure.ts`: `DIMENSIONS` + `dimensionsOf`, `recordInteractionUse`, `recordTransferUse`, `recordRetention`.
+- Store: `transferPartner`, `transferDetail`, `transferPlan`, `transferShowSentences`, `transferEvidence`, `submitReflection`, `startReview`, `closeReview`; retrieval actions take `which: 'retrieve' | 'review'`.
+- UI: `screens/transfer/TransferScreen.tsx` (partner → details → talk card → evidence → reflection → map complete), `screens/review/ReviewScreen.tsx` (queue → session → done), `screens/summary/SummaryScreen.tsx` (dimension table, Can-do answers, review plan). The map sheet shows a review banner when words are due.

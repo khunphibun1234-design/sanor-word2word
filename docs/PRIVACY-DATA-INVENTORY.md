@@ -1,6 +1,6 @@
 # Privacy and data inventory (spec §17)
 
-State at Phase 06 (build 0.6.0). **Everything listed here stays on the learner's device.** The app has no server, no account and no analytics service; nothing is uploaded.
+State at Phase 07 (build 0.7.0). **Everything listed here stays on the learner's device.** The app has no server, no account and no analytics service; nothing is uploaded.
 No audio is recorded in this build. There is no public matchmaking, stranger discovery, public chat, public profile or location. Pairing is a private code between two people at the same device (`Trusted Friend/Partner`).
 
 Storage: browser `localStorage` on the device, keys `sanor-word2world:state` (progress), `sanor-word2world:events` (evidence log, max 3,000, oldest dropped) and, only after unreadable data was found, `sanor-word2world:state-backup`.
@@ -24,6 +24,10 @@ Storage: browser `localStorage` on the device, keys `sanor-word2world:state` (pr
 | `pair.room.visibleCode` (6 characters) | Shown to Player 1 to say aloud, then hidden. Not a secret on its own: joining also needs the device and is locked for 30 s after 5 wrong tries | state. **Never in events** | Room expires after 2 h; closed at mission end | Erase my data |
 | Secret room token (128 bits) | Proof that a join belongs to this room | **Not stored.** Only its SHA-256 hash (`internalTokenHash`) is kept | Hash: as the room | Erase my data |
 | `pair.mission` (rounds, cards, turn records: hint level, spoken time, listener picks as option ids/numbers, selection, result) | Run and resume the pass-and-play mission | state | Until erased | Erase my data |
+| `transfer` (partner **type** only, chosen place/food/drink/budget/sold-out ids, plan time, evidence: functions ticked, partner confirmed) | Run and resume the Transfer challenge | state; events record the same ids and counts. **No partner name or contact is asked** | Until erased | Erase my data |
+| `reflections` (Can-do levels, partner type, changed detail keys, time) | Learner's self-assessment; stored apart from XP and score | state; events record the levels and `commentProvided` | Until erased (max 20) | Erase my data |
+| `reflections[].learnerComment` (optional, ≤ 120 chars, letters/numbers/simple punctuation) | The learner's own note on the reflection | state only. **Never in events** | Until erased | Erase my data |
+| `review` (per word: step, due day, review results; current session) | Spaced review queue | state | Until erased | Erase my data |
 | Evidence events (spec §14) | Learning evidence for the future teacher report | events key. Payload values are ids, codes, numbers and true/false only, enforced by `payloadSchema` (string values must match `[A-Za-z0-9_.:-]`, ≤ 64) | Until erased; oldest dropped after 3,000 | Erase my data |
 | `state-backup` | Copy of unreadable data so the learner can download it before a reset | backup key, only if a reset was needed | Until erased or the next reset | Erase my data |
 

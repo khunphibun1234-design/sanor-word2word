@@ -113,3 +113,23 @@ Approved by "เริ่ม Phase 06": Retrieve and Build; item mix 2/2/2/1/1/2
 | Free text (card name ≤ 20 letters, note ≤ 40 characters) is validated, rendered as text and kept only in local state; events record only whether it was given | Spec §17; no personal free text in evidence. "Make my card" stays disabled while a text field has an error. |
 | XP: mission card 10 (first time), Personalise 20, speaking turn 3 (1 if revealed), Interact 30 | Same scale as earlier stages; motivation only. |
 | Support / Core / Challenge differentiation (spec §8.5) **not implemented** in this phase | Not in PROMPT 06's list; proposed for Phase 07 or later (asked at Gate 06). |
+
+## Gate 06 (2026-12-15)
+
+Approved by the project owner ("ทำงานที่ค้างทั้งหมดได้เลยครับ"), with the proposed defaults: personal card in round 1 and the default card in round 2; default drink water; reveal after 3 wrong picks; Support/Core/Challenge deferred. Phase 06 merged into `main`.
+
+## Decisions made in Phase 07 (documented; the first three are asked at Gate 07)
+
+| Decision | Reason |
+|---|---|
+| **Review steps:** immediate (= Stage 3 Retrieve) → end of lesson → next day (+1 day) → day 3 (+2) → day 7 (+4), each gap counted from the previous review | Spec §10.2 lists immediate, next-day, three-day, seven-day. The gaps are read as days after the first lesson (1, 3, 7). |
+| **The end-of-lesson review becomes due when Interact completes** | The lesson's language work ends with the mission; Transfer may happen later in the day. |
+| **Only the first attempt of a review item counts** for scheduling; a wrong first attempt keeps the step and makes it due tomorrow | Unaided recall is what spacing measures; retries are still recorded. |
+| **Changed details:** place, food, drink, budget, what is sold out, and the partner; the partner counts unless it is a classmate or the classroom; the learner's own Personalise budget is not a change; the sold-out item cannot be the order | PROMPT 07: at least two changed details. Map 01 already uses a classmate and two budgets. |
+| **Evidence:** at least 4 talk-card steps, including ordering food and asking the price, plus the partner's confirmation tick | The two core functions of the task; self-report is labelled "not a speaking score". |
+| **Classroom route = equal route:** same steps, same XP and star | Learners without a trusted partner at home must not lose rewards. |
+| Rewards: +30 XP and +1 star for Transfer evidence; +20 XP and the reflection badge for the reflection, whatever the Can-do answers | Honest reflection must not change rewards. |
+| Reflection is stored in `reflections` (max 20), not in rewards; the optional comment (≤ 120 chars) stays in state, events record only `commentProvided` | PROMPT 07 + spec §17. |
+| Review events use stage `retrieve` with `mode: review`; a `review` screen is added (17 screens) | Reuses the Retrieve item types and feedback. |
+| Word learning shown as seven dimensions (meaning, audio, form, used in a sentence, in interaction, in Transfer, retained after delay), never "mastered" | PROMPT 07. |
+| Interaction word use is recorded from Phase 07 on; missions finished in 0.6.0 are not back-filled | No evidence exists to back-fill from without guessing. |

@@ -20,4 +20,7 @@ export const XP = {
   speakingTurn: 3,
   speakingTurnRevealed: 1,
   interactComplete: 30,
+  /** Transfer challenge evidence (the classroom activity earns the same). */
+  transferEvidence: 30,
+  reflection: 20,
 } as const;

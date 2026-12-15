@@ -5,8 +5,9 @@ import { completeStage, initialCycle, STAGES } from '../../src/learning/cycle/wo
 const fresh = { hasLearner: true, cycle: initialCycle() };
 
 describe('screen navigation locks', () => {
-  it('defines all 16 required screens (spec §6.1)', () => {
-    expect(SCREENS).toHaveLength(16);
+  it('defines all 16 required screens (spec §6.1) plus the review queue (§10.2)', () => {
+    expect(SCREENS).toHaveLength(17);
+    expect(SCREENS).toContain('review');
     for (const s of SCREENS) expect(SCREEN_META[s].title.length).toBeGreaterThan(0);
   });
 

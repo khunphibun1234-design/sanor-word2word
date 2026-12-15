@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { useApp } from '../../app/store';
+import { useApp, type PracticeKind } from '../../app/store';
 import { useAudio } from '../../audio/useAudio';
 import { sceneObject } from '../../game3d/assets/manifest';
 import * as R from '../../learning/retrieval/retrieval';
@@ -81,12 +81,13 @@ export function RetrievalScreen({ onBuild }: { onBuild(): void }) {
   const item = R.currentItem(st);
   return (
     <div className="practice" data-testid="retrieval-screen">
-      {item ? <RetrievalItemView key={item.id} st={st} item={item} muted={data.settings.audioMuted} /> : <RetrieveSummary st={st} stageDone={!!data.cycle.completed.retrieve} onBuild={onBuild} />}
+      {item ? <RetrievalItemView key={item.id} st={st} item={item} muted={data.settings.audioMuted} which="retrieve" /> : <RetrieveSummary st={st} stageDone={!!data.cycle.completed.retrieve} onBuild={onBuild} />}
     </div>
   );
 }
 
-function RetrievalItemView({ st, item, muted }: { st: R.RetrieveState; item: R.RetrievalItem; muted: boolean }) {
+/** One retrieval item. Also used by spaced review (`which="review"`), with the same rules and feedback. */
+export function RetrievalItemView({ st, item, muted, which }: { st: R.RetrieveState; item: R.RetrievalItem; muted: boolean; which: PracticeKind }) {
   const a = useApp.getState();
   const rec = R.recordOf(st, item.id);
   const view = R.presentItem(item);
@@ -101,7 +102,7 @@ function RetrievalItemView({ st, item, muted }: { st: R.RetrieveState; item: R.R
   const { play, caption, available } = useAudio(muted);
 
   useEffect(() => {
-    a.retrievalItemShown();
+    a.retrievalItemShown(which);
     t0.current = performance.now();
     // New item: move focus to its heading so screen readers announce it.
     if (st.index > 0) headRef.current?.focus();
@@ -116,17 +117,17 @@ function RetrievalItemView({ st, item, muted }: { st: R.RetrieveState; item: R.R
 
   // No speech on this device: the item becomes a text item, and the evidence must say so (modality text-fallback).
   useEffect(() => {
-    if (item.type === 'audio-to-word' && !available && !rec.audioFallback) a.retrievalAudioFallback();
+    if (item.type === 'audio-to-word' && !available && !rec.audioFallback) a.retrievalAudioFallback(which);
   }, [a, item.type, available, rec.audioFallback]);
 
   const check = () => {
     if (!value.trim()) return;
-    a.retrievalAnswer(value, performance.now() - t0.current);
+    a.retrievalAnswer(value, performance.now() - t0.current, which);
     setShowFeedback(true);
     requestAnimationFrame(() => feedbackRef.current?.focus());
   };
   const retry = () => {
-    a.retrievalRetry();
+    a.retrievalRetry(which);
     setShowFeedback(false);
     setChoice(null);
     setTyped('');
@@ -140,7 +141,7 @@ function RetrievalItemView({ st, item, muted }: { st: R.RetrieveState; item: R.R
     <section className="practice-card" data-testid="retrieval-item" data-item={item.id} data-type={item.type}>
       <header className="practice-head">
         <span className="eyebrow" data-testid="item-count">
-          Item {st.index + 1} of {st.items.length}
+          {which === 'review' ? 'Review' : 'Item'} {st.index + 1} of {st.items.length}
           {item.revisit && <span className="tag tag-soft"> · Again later</span>}
         </span>
         <h1 tabIndex={-1} ref={headRef} data-autofocus>
@@ -176,7 +177,7 @@ function RetrievalItemView({ st, item, muted }: { st: R.RetrieveState; item: R.R
               </button>
             )}
             {!audioFallback && (
-              <button type="button" className="btn btn-ghost" onClick={() => a.retrievalAudioFallback()} data-testid="cant-listen">
+              <button type="button" className="btn btn-ghost" onClick={() => a.retrievalAudioFallback(which)} data-testid="cant-listen">
                 I can’t listen now
               </button>
             )}
@@ -244,7 +245,7 @@ function RetrievalItemView({ st, item, muted }: { st: R.RetrieveState; item: R.R
         {!locked && (
           <div className="answer-actions">
             {rec.hintLevel < R.MAX_HINT && !R.modelShown(rec) ? (
-              <button type="button" className="btn btn-ghost" onClick={() => a.retrievalHint()} data-testid="hint">
+              <button type="button" className="btn btn-ghost" onClick={() => a.retrievalHint(which)} data-testid="hint">
                 💡 Hint
               </button>
             ) : (
@@ -265,7 +266,7 @@ function RetrievalItemView({ st, item, muted }: { st: R.RetrieveState; item: R.R
                 <strong>{fb.unaided ? '✓ Right, first time!' : '✓ Right!'}</strong> “{w.en}” = <span lang="th">{w.th}</span>
               </p>
               {!fb.firstTry && <p className="small">Good effort. You kept trying.</p>}
-              <button type="button" className="btn btn-primary btn-block" onClick={() => a.retrievalNext()} data-testid="next-item">
+              <button type="button" className="btn btn-primary btn-block" onClick={() => a.retrievalNext(which)} data-testid="next-item">
                 {st.index + 1 < st.items.length ? 'Next' : 'See my results'}
               </button>
             </>

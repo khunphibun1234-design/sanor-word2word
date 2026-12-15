@@ -27,6 +27,10 @@ import * as M from '../learning/mission/mission';
 import { PersonaliseScreen } from './interact/PersonaliseScreen';
 import { InteractScreen } from './interact/InteractScreen';
 import { PhasePlaceholder } from './PhasePlaceholder';
+import { TransferScreen } from './transfer/TransferScreen';
+import { SummaryScreen } from './summary/SummaryScreen';
+import { ReviewScreen } from './review/ReviewScreen';
+import { dueWords } from '../learning/review/scheduler';
 
 interface Props {
   screen: ScreenId;
@@ -55,6 +59,12 @@ export function GameShell({ screen, data, onSelectStage, onGo, onSettings, onEra
   const isBuild = screen === 'sentenceBuilder';
   const isPersonalise = screen === 'missionCard';
   const isInteract = screen === 'pairRoom' || screen === 'roleCard' || screen === 'interaction' || screen === 'roleSwap';
+  const isTransfer = screen === 'transferChallenge';
+  const isSummary = screen === 'summary';
+  const isReview = screen === 'review';
+  const due = dueWords(data.review.words, new Date()).length;
+  // The queue comes first (what is due, and when); an unfinished session resumes there.
+  const openReview = () => onGo('review');
 
   const select = (id: SceneObjectId, via: SelectionSource) => {
     setSelected(id);
@@ -93,7 +103,13 @@ export function GameShell({ screen, data, onSelectStage, onGo, onSettings, onEra
         ) : isPersonalise ? (
           <PersonaliseScreen onInteract={() => onSelectStage('interact')} />
         ) : isInteract ? (
-          <InteractScreen onDone={() => onGo('explore')} />
+          <InteractScreen onDone={() => onSelectStage('transfer')} />
+        ) : isTransfer ? (
+          <TransferScreen onSummary={() => onGo('summary')} onReview={openReview} onLater={() => onGo('explore')} />
+        ) : isSummary ? (
+          <SummaryScreen onReview={openReview} onBack={() => onGo('explore')} />
+        ) : isReview ? (
+          <ReviewScreen onBack={() => onGo('explore')} />
         ) : (
           <PhasePlaceholder meta={SCREEN_META[screen]} onBack={() => onGo('explore')} backLabel="Back to the canteen" dark />
         )}
@@ -101,7 +117,23 @@ export function GameShell({ screen, data, onSelectStage, onGo, onSettings, onEra
       </main>
       {isExplore && (
         <MissionSheet objective={stage.objective}>
-          <EncounterProgress data={data} onNotice={() => onSelectStage('notice')} />
+          {due > 0 ? (
+            <div className="progress-row" data-testid="review-banner" data-due={due}>
+              <span className="pill">📅 {due} to review</span>
+              <button type="button" className="btn btn-primary" onClick={() => onGo('review')} data-testid="open-review">
+                Review today <span aria-hidden="true">→</span>
+              </button>
+            </div>
+          ) : data.cycle.mapCompleted ? (
+            <div className="progress-row" data-testid="map-done-row">
+              <span className="pill pill-done">✓ Map 01 complete</span>
+              <button type="button" className="btn btn-primary" onClick={() => onGo('summary')} data-testid="open-summary">
+                My summary
+              </button>
+            </div>
+          ) : (
+            <EncounterProgress data={data} onNotice={() => onSelectStage('notice')} />
+          )}
         </MissionSheet>
       )}
       {isNotice && (
@@ -131,12 +163,25 @@ export function GameShell({ screen, data, onSelectStage, onGo, onSettings, onEra
           <InteractProgress data={data} />
         </MissionSheet>
       )}
+      {isTransfer && (
+        <MissionSheet objective={STAGE_META.transfer.objective} compact>
+          <div className="progress-row" data-testid="transfer-progress" data-complete={!!data.cycle.completed.transfer}>
+            <span className={data.cycle.completed.transfer ? 'pill pill-done' : 'pill'}>
+              {data.cycle.completed.transfer ? '✓ Map complete' : data.transfer.evidence ? 'Talk saved · reflect' : data.transfer.plannedAt ? 'Plan saved' : 'Planning'}
+            </span>
+          </div>
+        </MissionSheet>
+      )}
       <MenuPanel
         open={menuOpen}
         onClose={() => setMenuOpen(false)}
         onHowToPlay={() => {
           setMenuOpen(false);
           setTutorialOpen(true);
+        }}
+        onReview={() => {
+          setMenuOpen(false);
+          onGo('review');
         }}
         onReport={() => {
           setMenuOpen(false);
