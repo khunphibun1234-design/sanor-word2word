@@ -295,7 +295,7 @@ test.describe('Stage 5 Personalise and Stage 6 Interact (local pass-and-play)', 
     expect(turns.every((e) => e.payload.listenerCorrect === true)).toBe(true);
 
     await page.getByTestId('interact-done').click();
-    await expect(page.getByTestId('mission-sheet')).toBeVisible();
+    await expect(page.getByTestId('transfer-screen')).toBeVisible();
   });
 
   test('four-level hints: goal, key words, frame, then a neutral audio model; three misses allow "show the answer"', async ({ page }) => {

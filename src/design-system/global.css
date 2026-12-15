@@ -1503,11 +1503,14 @@ dialog.sheet-dialog::backdrop {
   color: var(--ink);
   display: grid;
   align-content: start;
+  /* One column that never grows past the screen (min-content of a wide child must not push it out). */
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--s3);
 }
 .practice-card {
   display: grid;
   gap: var(--s3);
+  grid-template-columns: minmax(0, 1fr);
   max-width: 640px;
   width: 100%;
   margin: 0 auto;
@@ -2097,4 +2100,152 @@ dialog.sheet-dialog::backdrop {
 .peek-row {
   display: flex;
   justify-content: flex-start;
+}
+
+/* Phase 07: Transfer, review, summary */
+.field select.select,
+.field textarea.textarea {
+  min-height: 48px;
+  padding: var(--s2) var(--s3);
+  border: 2px solid var(--control-line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  width: 100%;
+}
+.field textarea.textarea {
+  resize: vertical;
+}
+.link-btn {
+  appearance: none;
+  border: 0;
+  background: none;
+  padding: 0 2px;
+  min-height: 24px;
+  font: inherit;
+  font-weight: 700;
+  color: var(--emerald-deep);
+  text-decoration: underline;
+  cursor: pointer;
+}
+.partner-opt {
+  display: grid;
+  gap: 2px;
+}
+.changes {
+  margin: 0;
+}
+.talk-steps {
+  margin: 0;
+  padding-left: 1.4em;
+  display: grid;
+  gap: var(--s2);
+}
+.talk-line {
+  display: block;
+  margin-top: 2px;
+  font-weight: 650;
+}
+.checks {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+  display: grid;
+  gap: var(--s2);
+}
+.check {
+  display: flex;
+  gap: var(--s2);
+  align-items: flex-start;
+  min-height: 44px;
+  padding: var(--s2) var(--s3);
+  border: 2px solid var(--control-line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  cursor: pointer;
+}
+.check input {
+  width: 22px;
+  height: 22px;
+  margin: 1px 0 0;
+  flex: none;
+  accent-color: var(--emerald);
+}
+.check:has(input:checked) {
+  border-color: var(--emerald);
+}
+.can-do .opts-legend {
+  font-weight: 650;
+}
+.can-do-th {
+  margin: 0;
+}
+.table-scroll {
+  overflow-x: auto;
+  max-width: 100%;
+  border-radius: var(--radius);
+}
+.table-scroll:focus-visible {
+  outline: 3px solid var(--focus, var(--emerald));
+  outline-offset: 2px;
+}
+.review-table,
+.dim-table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: var(--fs-sm, 0.95rem);
+}
+.review-table th,
+.review-table td,
+.dim-table th,
+.dim-table td {
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--control-line);
+  text-align: left;
+  white-space: nowrap;
+}
+.dim-table td {
+  text-align: center;
+}
+.dim-table td[data-on='true'] {
+  color: var(--emerald-deep);
+  font-weight: 800;
+}
+.dim-table tbody th,
+.dim-table thead th:first-child {
+  position: sticky;
+  left: 0;
+  background: var(--paper);
+}
+.dim-table abbr {
+  text-decoration: none;
+}
+.dim-legend {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 2px var(--s3);
+  margin: var(--s2) 0 0;
+}
+.dim-legend div {
+  display: flex;
+  gap: var(--s1);
+}
+.dim-legend dt {
+  font-weight: 700;
+}
+.dim-legend dd {
+  margin: 0;
+}
+.h-small {
+  font-size: var(--fs-md);
+  margin: var(--s4) 0 var(--s1);
+}
+.review-queue {
+  display: grid;
+  gap: var(--s2);
+}
+.review-queue p {
+  margin: 0;
 }

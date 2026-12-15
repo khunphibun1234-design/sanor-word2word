@@ -32,14 +32,17 @@ export const DEFAULT_CHOICES: PersonalChoices = { cardName: null, backupMealId: 
 /** Letters (any script), spaces, hyphen and apostrophes. */
 const NAME_RE = /^[\p{L}\p{M}][\p{L}\p{M} '’-]{0,19}$/u;
 const NOTE_RE = /^[\p{L}\p{M}\p{N}][\p{L}\p{M}\p{N} ,.'’-]{0,39}$/u;
+/** Reflection comment (Phase 07): a little longer, and ? and ! are allowed. */
+const COMMENT_RE = /^[\p{L}\p{M}\p{N}][\p{L}\p{M}\p{N} ,.?!'’-]{0,119}$/u;
+const TEXT_RULES = { name: { max: 20, re: NAME_RE }, note: { max: 40, re: NOTE_RE }, comment: { max: 120, re: COMMENT_RE } } as const;
 
 export type TextError = 'TOO_LONG' | 'BAD_CHARACTERS';
-export function cleanText(raw: string, kind: 'name' | 'note'): { ok: true; value: string | null } | { ok: false; error: TextError } {
+export function cleanText(raw: string, kind: keyof typeof TEXT_RULES): { ok: true; value: string | null } | { ok: false; error: TextError } {
   const v = raw.replace(/[\u0000-\u001F\u007F]/g, '').replace(/\s+/g, ' ').trim();
   if (!v) return { ok: true, value: null };
-  const max = kind === 'name' ? 20 : 40;
-  if ([...v].length > max) return { ok: false, error: 'TOO_LONG' };
-  if (!(kind === 'name' ? NAME_RE : NOTE_RE).test(v)) return { ok: false, error: 'BAD_CHARACTERS' };
+  const rule = TEXT_RULES[kind];
+  if ([...v].length > rule.max) return { ok: false, error: 'TOO_LONG' };
+  if (!rule.re.test(v)) return { ok: false, error: 'BAD_CHARACTERS' };
   return { ok: true, value: v };
 }
 

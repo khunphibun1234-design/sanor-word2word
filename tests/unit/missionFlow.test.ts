@@ -1,83 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { createAppStore } from '../../src/app/store';
-import { STATE_KEY, loadState, type KeyValueStore } from '../../src/storage/persist';
-import type { EvidenceEvent } from '../../src/evidence/eventContract';
-import { EVENTS_KEY } from '../../src/evidence/recorder';
-import { WORD_IDS, word } from '../../src/missions/map01-canteen/content';
-import * as R from '../../src/learning/retrieval/retrieval';
-import * as B from '../../src/learning/build/builder';
+import { STATE_KEY, loadState } from '../../src/storage/persist';
 import * as M from '../../src/learning/mission/mission';
-import { turn } from '../../src/missions/map01-canteen/interaction';
-import type { BuildTask } from '../../src/missions/map01-canteen/practice';
-
-class MemoryStore implements KeyValueStore {
-  map = new Map<string, string>();
-  getItem(k: string) { return this.map.get(k) ?? null; }
-  setItem(k: string, v: string) { this.map.set(k, v); }
-  removeItem(k: string) { this.map.delete(k); }
-}
-type App = ReturnType<typeof createAppStore>;
-const events = (s: MemoryStore) => JSON.parse(s.getItem(EVENTS_KEY) ?? '[]') as EvidenceEvent[];
-const named = (s: MemoryStore, n: string) => events(s).filter((e) => e.eventName === n);
-const tts = { mode: 'tts' as const, voiceLang: 'en-GB' };
-
-/** A learner who finished Stages 1–4. */
-function atPersonalise(storage = new MemoryStore()) {
-  const app = createAppStore(storage);
-  const s = app.getState();
-  s.start('');
-  s.createLearner({ displayName: 'Ploy', languageLevel: 'A2' });
-  s.acknowledgeBriefing();
-  for (const id of ['W01', 'W02', 'W03'] as const) {
-    s.viewClue(id);
-    s.predictClue(id, 'unsure');
-  }
-  for (const id of WORD_IDS) {
-    s.openWordCard(id);
-    s.wordAudioPlayed(id, 'word', tts, 'normal');
-  }
-  s.ensureRetrieve();
-  while (R.currentItem(app.getState().data.retrieve!)) {
-    const it = R.currentItem(app.getState().data.retrieve!)!;
-    s.retrievalAnswer(it.type === 'typed-recall' ? word(it.wordId).en : it.wordId, 1000);
-    s.retrievalNext();
-  }
-  s.ensureBuild();
-  const right = (t: BuildTask) => (t.kind === 'order' ? t.accepted[0]!.join('-') : t.kind === 'missing' ? t.answer : t.patternId);
-  while (B.currentTask(app.getState().data.build!)) {
-    s.buildSubmit(right(B.currentTask(app.getState().data.build!)!), 1000);
-    s.buildNext();
-  }
-  expect(app.getState().data.cycle.current).toBe('personalise');
-  return { app, storage };
-}
-
-function playRound(app: App) {
-  const s = app.getState();
-  s.briefingNext();
-  s.briefingNext();
-  let m = app.getState().data.pair.mission!;
-  let guard = 0;
-  while (M.openTurn(m) && guard++ < 40) {
-    const t = M.openTurn(m)!;
-    s.missionSpoken();
-    s.missionConfirm(M.expectedValue(M.currentRound(app.getState().data.pair.mission!), turn(t.turnId)));
-    m = app.getState().data.pair.mission!;
-  }
-}
-
-async function atInteract() {
-  const ctx = atPersonalise();
-  const s = ctx.app.getState();
-  s.setChoice('cardName', 'Ploy');
-  s.setChoice('foodNote', 'No pork please');
-  s.setChoice('drinkId', 'orange-juice');
-  expect(s.generateMissionCard()).toBe(true);
-  s.confirmMissionCard();
-  expect(ctx.app.getState().data.cycle.current).toBe('interact');
-  await s.createPairRoom();
-  return ctx;
-}
+import { MemoryStore, atInteract, atPersonalise, events, named, playRound } from './flowHelpers';
 
 describe('Personalise through the store', () => {
   it('Personalise is locked before Build and Interact is locked before Personalise', () => {

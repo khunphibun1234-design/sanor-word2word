@@ -436,7 +436,7 @@ function MissionComplete({ mission, onDone }: { mission: M.MissionState; onDone(
       ))}
       <p className="muted small">This shows you completed the conversation together. It is not a speaking score.</p>
       <button type="button" className="btn btn-primary btn-block" onClick={onDone} data-testid="interact-done">
-        Back to the canteen
+        Next: Transfer challenge <span aria-hidden="true">→</span>
       </button>
     </section>
   );

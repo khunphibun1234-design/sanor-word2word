@@ -5,6 +5,7 @@ export function MenuPanel({
   open,
   onClose,
   onHowToPlay,
+  onReview,
   onReport,
   onTeacher,
   onErase,
@@ -12,6 +13,7 @@ export function MenuPanel({
   open: boolean;
   onClose(): void;
   onHowToPlay(): void;
+  onReview(): void;
   onReport(): void;
   onTeacher(): void;
   onErase(): void;
@@ -30,6 +32,9 @@ export function MenuPanel({
           </button>
           <button type="button" className="btn btn-ghost" onClick={onHowToPlay}>
             How to play
+          </button>
+          <button type="button" className="btn btn-ghost" onClick={onReview} data-testid="menu-review">
+            Review my words
           </button>
           <button type="button" className="btn btn-ghost" onClick={onReport}>
             My learning report

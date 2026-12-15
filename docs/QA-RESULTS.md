@@ -2,6 +2,54 @@
 
 Every row records what was actually run. "Emulated" means Chromium with a phone-sized viewport, touch and a mobile user agent. **It is not a real device.**
 
+## Phase 07 (build 0.7.0, content map01-c0.2 + transfer, 2026-12-15)
+
+Environment: as Phase 06. All "phones" are emulated. **No real learner has done a Transfer conversation, and no real partner has confirmed one.** Review dates were tested with a faked clock, not by waiting a real day.
+
+| Check | Command | Result |
+|---|---|---|
+| Type check (strict) | `npm run typecheck` | Pass, 0 errors |
+| Unit + integration | `npm test` | **210 passed, 0 failed** (25 files; 32 new in `review`, `transfer`, `transferFlow`) |
+| Production build | `npm run build` | Pass. App shell JS 150.8 KB gzip (+10.8 KB for Transfer, review, summary); 3D chunk unchanged 249.1 KB gzip; CSS 8.2 KB gzip |
+| End-to-end | `npm run verify` | **378 passed, 0 failed, 30 skipped** (6 viewports). New `transfer.spec.ts`: 8 tests × 6 viewports = 48/48; repeated 3× on all viewports: **144/144** |
+| axe-core WCAG 2.1 A/AA | Transfer partner, details with error, talk card, evidence with error, reflection, map complete, Learning Summary, review queue (waiting / due / next day), review item with feedback (all 6 viewports) | 0 violations |
+| Manual visual review | 320×568, 375×667, 667×375, 1280×800; full walk-through personalise → pairing → 2 rounds → Transfer → reflection → summary → review → next day (scratch script, 0 console errors) | Issues found and fixed (below) |
+
+Skipped tests (30): unchanged from Phase 05.
+
+### What the Phase 07 tests prove
+
+| Rule (PROMPT 07 / spec) | Test |
+|---|---|
+| Unlock: Transfer opens only after Interact; the end-of-lesson review opens only when the mission is complete | Unit `transferFlow.test.ts`; E2E (locked stage, "after the Lunch Mission") |
+| Five trusted-partner types + classroom activity; neutral label "Trusted Friend/Partner"; no names asked | Unit (content); E2E (6 options) |
+| At least two changed details; the partner counts unless classmate/classroom; the personal budget is not a change; the sold-out item cannot be the order | Unit `transfer.test.ts` (every rule); E2E (1 change refused with a focused error, sold-out refused, 2+ accepted) |
+| Talk card: steps first, sentences only on request (recorded as a level-2 hint) | Unit; E2E |
+| Evidence: ≥ 4 steps incl. ordering food and asking the price, and the partner's confirmation; self-report, **not a speaking score** | Unit; E2E (refused without confirmation) |
+| Classroom route = same steps, same XP (+50) and star | Unit; E2E |
+| Reflection stored apart from score and XP; all six Can-do statements needed; comment validated, kept in state only, never in events; survives reload | Unit; E2E |
+| Review queue: immediate (Retrieve) → end of lesson → next day → day 3 → day 7; first attempt counts; wrong → tomorrow, same step | Unit `review.test.ts` (scheduler, fake Date across days); E2E scenario 12 (faked clock 15 → 16 Dec) |
+| Seven word-learning dimensions instead of one "mastered" flag | Unit (`dimensionsOf`, interaction / transfer / retained use); E2E (summary table, no "mastered") |
+| Offline: saved plan and review queue open after an offline reload | E2E (service worker, `setOffline`) |
+| Keyboard: partner, details (select type-ahead) and saving the plan | E2E (all viewports) |
+| v4 data from Phase 06 loads (migration v4 → v5, review dates rebuilt from completed stages) | Unit |
+
+### Defects found and fixed during Phase 07
+
+| # | Defect | How found | Fix |
+|---|---|---|---|
+| 1 | Plan and evidence errors appeared below the fold on phones | Screenshot review | Error box takes focus (scrolls into view) |
+| 2 | On 320 px the review item card was wider than the screen (330 px) | Overflow measurement script | `minmax(0, 1fr)` grid columns on practice cards |
+| 3 | "Review my words" jumped straight into questions, so the learner never saw what was due and when | New E2E test (scenario 12) | Review opens on the queue; an unfinished session resumes |
+
+### Known open items (Phase 07)
+
+- **Not tested with real learners, real partners or real devices.** Whether learners really talk outside class is unknown.
+- Transfer evidence is the learner's tick list plus a partner tick: **not a speaking score** and not verified by a teacher (teacher rubric: Phase 08).
+- No push notifications: due reviews are shown in the app only (banner, menu, summary).
+- The Thai Can-do statements and Transfer lines need the native-speaker check.
+- Interaction word use is not back-filled for missions finished before this build.
+
 ## Phase 06 (build 0.6.0, content map01-c0.2 + mission turns, 2026-12-15)
 
 Environment: as Phase 05. Headless Chromium has no speech voices: E2E uses the fake en-GB speech engine. **No real voice was heard and no real pair of learners has played the mission.** All "phones" are emulated.

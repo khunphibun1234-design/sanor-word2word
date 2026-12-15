@@ -8,6 +8,8 @@
 import { APP_VERSION, CONTENT_VERSION, STORAGE_PREFIX } from '../data/brand';
 import { appStateSchema, SCHEMA_VERSION, type AppState } from '../data/schemas';
 import { initialCycle } from '../learning/cycle/wordLinkLife';
+import { afterImmediate, openLessonEnd, type ReviewWords } from '../learning/review/scheduler';
+import { emptyTransfer } from '../learning/transfer/transfer';
 
 export const STATE_KEY = `${STORAGE_PREFIX}:state`;
 export const BACKUP_KEY = `${STORAGE_PREFIX}:state-backup`;
@@ -26,6 +28,17 @@ export const MIGRATIONS: Record<number, Migration> = {
   },
   // v3 (Phase 05) → v4 (Phase 06): no personal card or pair room existed yet.
   3: (s) => ({ ...s, schemaVersion: 4, personalise: { choices: null, cardGeneratedAt: null }, pair: { room: null, mission: null } }),
+  // v4 (Phase 06) → v5 (Phase 07): no Transfer, reflection or review existed yet. A learner who already finished
+  // Retrieve starts the review schedule from then; one who finished the Lunch Mission has the end-of-lesson review due now.
+  4: (s) => {
+    const vocab = (s.vocabulary ?? {}) as Record<string, Record<string, unknown>>;
+    const vocabulary = Object.fromEntries(Object.entries(vocab).map(([k, v]) => [k, { retainedAfterDelay: false, ...v }]));
+    const completed = ((s.cycle as { completed?: Record<string, string> } | undefined)?.completed ?? {}) as Record<string, string>;
+    let words: ReviewWords = {};
+    if (completed.retrieve) words = afterImmediate(words, completed.retrieve);
+    if (completed.interact) words = openLessonEnd(words, new Date()).words;
+    return { ...s, schemaVersion: 5, vocabulary, transfer: emptyTransfer(), reflections: [], review: { words, session: null, sessionStep: { round: 0 } } };
+  },
 };
 
 export interface KeyValueStore {
@@ -52,6 +65,9 @@ export function createInitialState(): AppState {
     responses: [],
     personalise: { choices: null, cardGeneratedAt: null },
     pair: { room: null, mission: null },
+    transfer: emptyTransfer(),
+    reflections: [],
+    review: { words: {}, session: null, sessionStep: { round: 0 } },
   };
 }
 

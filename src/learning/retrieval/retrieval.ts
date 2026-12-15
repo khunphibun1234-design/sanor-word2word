@@ -117,6 +117,24 @@ export function createRetrieveSet(seedText: string, round = 1): RetrieveState {
   return { round, seed, items, index: 0, records: {}, finishedAt: null };
 }
 
+/**
+ * A spaced-review set (spec §10.2): one item for each due word, in a shuffled
+ * order. Review favours productive recall: about half the items are typed
+ * recall or listening; the rest rotate through the other types.
+ */
+export function createReviewSet(seedText: string, wordIds: readonly WordId[], round: number): RetrieveState {
+  const seed = hashSeed(`${seedText}:review:${round}`);
+  const rand = rng(seed);
+  const order = shuffle(wordIds, rand);
+  const mix: RetrievalType[] = ['typed-recall', 'meaning-to-word', 'audio-to-word', 'cloze', 'word-to-meaning', 'typed-recall', 'word-to-object'];
+  const start = Math.floor(rand() * mix.length);
+  const items = order.map((wordId, i) => {
+    const type = mix[(start + i) % mix.length]!;
+    return { id: `V${round}-${String(i + 1).padStart(2, '0')}`, wordId, type, options: optionsFor(type, wordId, rand), revisit: false };
+  });
+  return { round, seed, items, index: 0, records: {}, finishedAt: items.length ? null : new Date(0).toISOString() };
+}
+
 export function presentItem(item: RetrievalItem): ItemView {
   const w = word(item.wordId);
   const base = { id: item.id, type: item.type, revisit: item.revisit, options: item.options };

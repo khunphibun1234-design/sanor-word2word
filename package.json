@@ -1,6 +1,6 @@
 {
   "name": "sanor-word2world",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "private": true,
   "description": "SANOR WORD2WORLD: Pair & Speak Adventure. Map 01 School Canteen vertical slice.",
   "type": "module",

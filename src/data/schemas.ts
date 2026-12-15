@@ -6,11 +6,14 @@
  */
 import { z } from 'zod';
 import { STAGES } from '../learning/cycle/wordLinkLife';
+import { REVIEW_STEPS } from '../learning/review/scheduler';
+import { DETAIL_KEYS, TRANSFER_FUNCTIONS } from '../learning/transfer/transfer';
+import { CAN_DO_LEVELS, PARTNER_TYPES, TRANSFER_BUDGETS } from '../missions/map01-canteen/transfer';
 import { WORD_IDS } from '../missions/map01-canteen/content';
 import { TRANSACTION_FAILURES } from '../learning/mission/transaction';
 
 /** v2 (Phase 04): adds `encounter` and `vocabulary`. v3 (Phase 05): adds `retrieve`, `build`, `responses` and mastery dimensions. v4 (Phase 06): adds `personalise` and `pair`. */
-export const SCHEMA_VERSION = 4;
+export const SCHEMA_VERSION = 5;
 
 const isoDate = z.iso.datetime();
 
@@ -102,6 +105,8 @@ export const vocabularyProgressSchema = z.object({
   meaningRecognised: z.boolean(),
   audioRecognised: z.boolean(),
   formRetrieved: z.boolean(),
+  /** Spec §10.3 "retained after delay": right on the first attempt in a review a day or more later (Phase 07). */
+  retainedAfterDelay: z.boolean(),
 });
 export type VocabularyProgressRecord = z.infer<typeof vocabularyProgressSchema>;
 
@@ -217,6 +222,41 @@ export const pairRoomSchema = z.object({
 });
 export const pairStateSchema = z.object({ room: pairRoomSchema.nullable(), mission: missionStateSchema.nullable() });
 
+/** Stage 7 Transfer (Phase 07). Choices are ids and numbers only. */
+const transferFunctionSchema = z.enum(TRANSFER_FUNCTIONS);
+export const transferStateSchema = z.object({
+  partnerType: z.enum(PARTNER_TYPES).nullable(),
+  details: z.object({ place: z.string().max(32), food: z.string().max(32), drink: z.string().max(32), budget: z.union(TRANSFER_BUDGETS.map((b) => z.literal(b))), soldOut: z.string().max(32) }),
+  plannedAt: isoDate.nullable(),
+  sentencesShown: z.boolean(),
+  evidence: z
+    .object({ mode: z.enum(['partner', 'classroom']), functionsDone: z.array(transferFunctionSchema), partnerConfirmed: z.boolean(), talkCardUsed: z.boolean(), addedAt: isoDate })
+    .nullable(),
+});
+const canDoLevelSchema = z.enum(CAN_DO_LEVELS);
+/** Spec §13 Reflection, stored apart from rewards and scores. The comment stays on this device. */
+export const reflectionSchema = z.object({
+  reflectionId: z.uuid(),
+  learnerId: z.uuid(),
+  sessionId: z.uuid(),
+  canDoResponses: z.object({ cd0: canDoLevelSchema, cd1: canDoLevelSchema, cd2: canDoLevelSchema, cd3: canDoLevelSchema, cd4: canDoLevelSchema, cd5: canDoLevelSchema }),
+  transferPartnerType: z.enum(PARTNER_TYPES),
+  changedDetails: z.array(z.enum(DETAIL_KEYS)),
+  learnerComment: z.string().max(120).regex(/^[\p{L}\p{M}\p{N} ,.?!'’-]*$/u).nullable(),
+  submittedAt: isoDate,
+});
+const dayKeySchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+const reviewStepSchema = z.enum(REVIEW_STEPS);
+export const reviewStateSchema = z.object({
+  words: z.partialRecord(
+    wordIdSchema,
+    z.object({ wordId: wordIdSchema, step: reviewStepSchema.nullable(), dueOn: dayKeySchema.nullable(), lastReviewedAt: isoDate.nullable(), reviews: z.array(z.object({ step: reviewStepSchema, at: isoDate, correct: z.boolean() })) }),
+  ),
+  /** The review session in progress (same shape as a retrieval set), if any. */
+  session: retrieveStateSchema.nullable(),
+  sessionStep: z.object({ round: z.number().int().min(0) }),
+});
+
 export const appStateSchema = z.object({
   schemaVersion: z.literal(SCHEMA_VERSION),
   appVersion: z.string(),
@@ -234,5 +274,8 @@ export const appStateSchema = z.object({
   responses: z.array(activityResponseSchema).max(MAX_RESPONSES),
   personalise: personaliseStateSchema,
   pair: pairStateSchema,
+  transfer: transferStateSchema,
+  reflections: z.array(reflectionSchema).max(20),
+  review: reviewStateSchema,
 });
 export type AppState = z.infer<typeof appStateSchema>;
