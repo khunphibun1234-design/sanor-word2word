@@ -57,3 +57,17 @@ export async function freeCanvasPoint(page: Page) {
     throw new Error('no free canvas point');
   });
 }
+
+/** Choose an object through the Object list (works at every viewport and in list mode is not needed). */
+export async function pickFromList(page: Page, objectId: string) {
+  await page.getByRole('button', { name: 'Object list' }).click();
+  await page.getByTestId('object-list-dialog').locator(`[data-object="${objectId}"]`).click();
+  await expect(page.getByTestId('clue-dialog')).toBeVisible();
+}
+
+/** Close the clue card with Escape (the native dialog's cancel) and wait until it is gone. */
+export async function closeClue(page: Page) {
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('clue-dialog')).toBeHidden();
+}
+

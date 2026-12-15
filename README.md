@@ -10,11 +10,11 @@ This repository contains the **Map 01: School Canteen — Lunch Mission** vertic
 
 The authoritative specification is [`CLAUDE_MASTER_BUILD_PROMPT_SANOR_WORD2WORLD.md`](CLAUDE_MASTER_BUILD_PROMPT_SANOR_WORD2WORLD.md).
 
-## Current status: Phase 03 (3D School Canteen and accessible alternative)
+## Current status: Phase 04 (Encounter and Notice)
 
 | Works now | Not built yet |
 |---|---|
-| Splash, learner card (pseudonymous ID), mission briefing, in-game shell with HUD, 7-stage WORD–LINK–LIFE rail with locks, mission panel, menu, accessibility settings, offline install, safe reset of damaged saved data. **Explorable 3D canteen** (10 word objects + vendor, guided camera, tap/drag/pinch/keyboard), **Object list** alternative, list mode without WebGL, first-run tutorial | All learning activities (Phases 04–07), speaking evidence, report and teacher dashboard (Phase 08) |
+| Splash, learner card (pseudonymous ID), mission briefing, in-game shell, 7-stage WORD–LINK–LIFE rail with locks, accessibility settings, offline install, safe reset. Explorable 3D canteen with Object list and no-WebGL list mode. **Stage 1 Encounter** (clue cards, meaning predictions) and **Stage 2 Notice** (ten word cards with Thai meaning, syllables, example, en-GB audio with slow replay and transcripts). Local evidence log for every learning event. | Stages 3–7 (Phases 05–07), speaking evidence, report and teacher dashboard (Phase 08), recorded audio files |
 
 Screens whose content belongs to a later phase show a labelled "Not built yet · Phase NN" panel. They do not pretend to work.
 See [`docs/DELIVERABLES.md`](docs/DELIVERABLES.md) for the status of every deliverable.
@@ -45,8 +45,12 @@ src/
   app/            boot + screen state machine (screens.ts), store wiring (store.ts), App.tsx
   components/     HUD, StageRail, MissionSheet, Dialog, menus, error boundaries, icons
   design-system/  tokens.css (brand palette, type, spacing, motion), global.css
-  learning/cycle/ WORD–LINK–LIFE state machine (pure TypeScript)
+  learning/       WORD–LINK–LIFE machine, Encounter and Notice rules (pure TypeScript)
   data/           brand/naming lock, Zod schemas for stored state
+  missions/       map01-canteen/content.ts: the locked words, patterns, menu and budget
+  evidence/       event contract (spec §14) and the local evidence log
+  audio/          recorded clip → en-GB speech → transcript fallback
+  rewards/        XP values (motivation only)
   storage/        versioned local persistence, migrations, safe reset
   screens/        Splash, Welcome, Briefing, GameShell, placeholders, reset screen
   game3d/         3D canteen: manifest, camera maths, marker layout, scene events (pure),
@@ -55,10 +59,12 @@ tests/
   unit/           pure logic (cycle, navigation locks, persistence, schemas, camera, markers)
   integration/    React + store (jsdom)
   e2e/            Playwright: journeys, locks, responsive, accessibility, offline, 3D scene, no-WebGL
-docs/             gap analysis, architecture, decisions, QA results, deliverables
+docs/             gap analysis, architecture, decisions, QA results, deliverables,
+                  content audit, alignment matrix
 ```
 
 ## Privacy in this phase
 
 Only an optional nickname (max 30 characters, kept on this device) and a language level are asked for.
 The learner gets a random pseudonymous ID. Nothing is sent to any server. "Erase my data on this device" is in the pause menu.
+Learning events (spec §14) are stored only on this device. Their payloads hold ids, codes, numbers and true/false values only: no name, no free text, no audio (enforced by the event schema and tested).

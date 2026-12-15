@@ -1,21 +1,24 @@
-# Architecture (as implemented at Phase 03)
+# Architecture (as implemented at Phase 04)
 
 Status words: **implemented** = code exists and is tested; **specified** = designed in `PHASE-01-GAP-ANALYSIS.md`, not built.
 
 ## Layers
 
-| Layer (spec §15.2) | Status (Phase 03) | Where |
+| Layer (spec §15.2) | Status (Phase 04) | Where |
 |---|---|---|
-| Presentation: Student UI | Implemented (shell only) | `src/screens/`, `src/components/` |
-| Presentation: 3D World | Implemented (explore only; no learning activities attached yet) | `src/game3d/` |
+| Presentation: Student UI | Implemented: shell, Encounter clue cards, Notice word cards | `src/screens/`, `src/components/` |
+| Presentation: 3D World | Implemented; object selection opens Encounter clues | `src/game3d/` |
 | Presentation: Teacher Dashboard | Specified (Phase 08); entry `#teacher` works | placeholder |
-| Application: Learning Cycle Controller | Implemented (order + locks); stage completion rules come in Phases 04–07 | `learning/cycle/wordLinkLife.ts`, `app/store.ts` |
+| Application: Learning Cycle Controller | Implemented (order + locks); completion rules for Encounter and Notice; later stages in Phases 05–07 | `learning/cycle/wordLinkLife.ts`, `learning/encounter/`, `learning/vocabulary/`, `app/store.ts` |
 | Application: screen/boot machines | Implemented | `app/screens.ts`, `app/store.ts` |
-| Domain: vocabulary, sentence tasks, mission rules, assessment, review | Specified | — |
+| Domain: content lock, vocabulary exposure | Implemented | `missions/map01-canteen/content.ts`, `learning/vocabulary/exposure.ts` |
+| Domain: sentence tasks, mission rules, assessment, review | Specified | — |
+| Evidence: event contract + local log | Implemented | `evidence/eventContract.ts`, `evidence/recorder.ts` |
+| Audio: recorded clip → en-GB speech → transcript | Implemented (no recordings yet) | `audio/audio.ts`, `audio/useAudio.ts` |
 | Infrastructure: local storage | Implemented (versioned, migrations, safe reset) | `storage/persist.ts` |
 | Infrastructure: offline shell | Implemented (Workbox precache via vite-plugin-pwa) | `vite.config.ts` |
 
-**Rule:** `learning/`, `data/`, `storage/`, `app/screens.ts` and `game3d/{assets,camera,interactions}/` import neither React nor Three.js. They are pure and unit-tested.
+**Rule:** `learning/`, `missions/`, `evidence/`, `rewards/`, `audio/audio.ts`, `data/`, `storage/`, `app/screens.ts` and `game3d/{assets,camera,interactions}/` import neither React nor Three.js. They are pure and unit-tested.
 The Zustand store (`app/store.ts`) only wires pure functions together and persists after each change.
 
 ## State machines implemented
@@ -40,11 +43,12 @@ There is no URL router. On load and on `hashchange`, only `#teacher` is honoured
 
 `loading → ready`, or `loading → resetOffered` when stored data is unreadable, invalid, from a newer schema, or cannot be migrated. In the reset case the original text is copied to `sanor-word2world:state-backup` and can be downloaded before starting fresh.
 
-## Stored data (Phase 02)
+## Stored data
 
 Key `sanor-word2world:state`, `schemaVersion: 1`, validated with Zod on every load:
 `learner` (LearnerProfile), `session` (LearningSession), `briefingAcknowledged`, `cycle`, `rewards` (XP/stars/badges, motivation only), `settings`.
-Adding fields later = bump `SCHEMA_VERSION` + add `MIGRATIONS[1]`.
+Schema v2 (Phase 04) adds `encounter.clues` (per word: viewedAt, prediction, predictedAt) and `vocabulary` (spec §13 VocabularyProgress per word, created only when a card is opened). `MIGRATIONS[1]` upgrades v1 data from Phases 02–03 without inventing progress.
+Evidence events live under a separate key, `sanor-word2world:events` (max 3,000, oldest dropped), so a large log never blocks saving progress. "Erase my data" clears both keys.
 
 ## Dependencies (and why)
 
@@ -83,4 +87,12 @@ Safe areas use `env(safe-area-inset-*)` with `viewport-fit=cover`; height uses `
 
 Rendering: `frameloop="demand"` (a frame only when the camera or size changes), `"never"` when the page is hidden; `flat` colours with no tone mapping; no shadow maps; device pixel ratio capped at 1.5.
 `window.__w2wDebug` exposes read-only diagnostics for tests (events, orbit, fitted default view, stats, markers, anchors). It holds no learner data.
+
+## Encounter and Notice flow (Phase 04)
+
+1. Briefing "Enter the canteen" → `encounter_started` (story acknowledged).
+2. Selecting a word object (3D marker, canvas tap or Object list) → clue card → `scene_clue_viewed`. The learner predicts the meaning (3 Thai options + "Not sure") → `prior_word_prediction`. After 3 predictions: `encounter_completed`, then `completeStage('encounter', <that event id>)`.
+3. Notice word cards: opening → `word_card_opened`; audio that really played → `word_audio_played`; example visible ≥ 5 s with the page visible → `word_example_viewed`. When all ten are exposed: `notice_completed` → `completeStage('notice', …)`.
+
+A stage is completed only through `completeIfReady` in the store, which records the completion event first and passes its id as the evidence reference.
 

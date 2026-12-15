@@ -2,6 +2,53 @@
 
 Every row records what was actually run. "Emulated" means Chromium with a phone-sized viewport, touch and a mobile user agent. **It is not a real device.**
 
+## Phase 04 (build 0.4.0, content map01-c0.2, 2026-12-15)
+
+Environment: as Phase 03 (Linux container, Node 22, headless Chromium 1.63). Headless Chromium has **no speech voices**, so E2E tests use a small fake en-GB speech engine (checks what the app asks for: language, rate, text) and a second setup with speech removed entirely. **No real voice was heard in testing.**
+
+| Check | Command | Result |
+|---|---|---|
+| Type check (strict) | `npm run typecheck` | Pass, 0 errors |
+| Unit + integration | `npm test` | **106 passed, 0 failed** (14 files) |
+| Production build | `npm run build` | Pass. App shell JS 117.2 KB gzip (+8.2 KB for content, evidence, Encounter, Notice, audio); 3D chunk unchanged 249.1 KB gzip; CSS 6.3 KB gzip; precache 1,492 KB |
+| End-to-end | `npm run e2e` | **270 passed, 0 failed, 12 skipped** (6 viewports, two full runs); new vocabulary tests repeated 3× on two viewports: 42/42 |
+| axe-core WCAG 2.1 A/AA | clue card (before/after guess), canteen after Encounter, word-card grid, open word card | 0 violations (after fixing defect 2 below) |
+| Manual visual review | 320×568, 375×667, 667×375, 1280×800 | Issues found and fixed (below) |
+
+Skipped tests: the 9 from Phase 03 plus the new axe test on 3 viewports where axe is not run by design.
+
+### What the Phase 04 tests prove
+
+| Rule (spec) | Test |
+|---|---|
+| Words do not appear before exploring; nothing is marked on page load | E2E: no word grid and Notice locked at start; stored `vocabulary` is `{}`; all 10 tiles "New" when Notice opens |
+| Encounter = 3 explored clues + story acknowledged; opening alone does not count; the vendor is not a word clue | Unit `encounterNotice.test.ts`; E2E Encounter test |
+| A prediction cannot be changed; "not sure" is valid and recorded as `matches: null` | Unit + E2E |
+| Exposure = card opened + (audio played **or** example visible ≥ 5 s); audio and reading recorded separately | Unit; E2E with fake voice (audio) and without speech (5 s reading) |
+| Muted or unavailable audio is never recorded as listening | Unit (store flow); E2E "sound off" and "no speech" |
+| Notice completes once, only after all ten words | Unit (store flow); E2E full run with keyboard and "Next card" |
+| Reload keeps progress | Unit (new store on same storage); E2E page reload |
+| Event envelope (spec §14), closed event names, no personal data or free text | Unit `evidence.test.ts`; E2E checks every event has no learner name |
+| v1 saved data from Phases 02–03 still loads (migration v1 → v2) | Unit `persist.test.ts` |
+| British voice preferred; real voice language reported when none exists | Unit `audio.test.ts` |
+
+### Defects found and fixed during Phase 04
+
+| # | Defect | How found | Fix |
+|---|---|---|---|
+| 1 | Evidence log re-wrote all events on every record; a 5,000-event cap made writes slow | Unit test timed out | Cap 3,000 (a Map 01 run is a few hundred) and configurable in tests |
+| 2 | Word tiles' accessible name ("menu, not opened") did not contain the visible text ("menu New") (WCAG 2.5.3) | axe | Visible text is the name |
+| 3 | "Next card" kept the old 5-second reading timer and left keyboard focus behind | Code review while writing E2E | Timer resets per word; focus moves into the new card (E2E checks it) |
+| 4 | Thai answer buttons wrapped mid-word; word tiles too tall (4 visible at 375×667); progress text clipped at 320×568; "Open the word cards" overflowed; landscape progress squeezed | Screenshot review | One-column answers, compact tiles, short progress rows on small phones, wrapping rows |
+| 5 | Caption said "British English" even if the device used another English voice | Code review | Caption and evidence show the real voice language |
+| 6 | Clue line used "strips" (above A2) | Content audit | "pieces" |
+
+### Known open items (Phase 04)
+
+- **No real speech was heard in testing.** iOS Safari, Android Chrome and desktop voices still need a listening check on real devices (en-GB availability differs by device).
+- Thai example translations need a native-speaker check (`docs/CONTENT-AUDIT.md`, open item 1).
+- The 5-second reading rule cannot tell whether a learner actually read; the evidence log keeps "listened" and "read" apart so a teacher can see the difference.
+
 ## Phase 03 (build 0.3.0, content map01-c0.1, 2026-12-15)
 
 Environment: Linux cloud container, Node 22, Chromium from Playwright 1.63 (headless). WebGL runs on **SwiftShader (software rendering)**: frame times here say nothing about a phone GPU.

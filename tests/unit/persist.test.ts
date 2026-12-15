@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { SCHEMA_VERSION } from '../../src/data/schemas';
 import {
-  BACKUP_KEY, createInitialState, loadState, migrate, saveState, STATE_KEY, type KeyValueStore, type Migration,
+  BACKUP_KEY, createInitialState, loadState, migrate, MIGRATIONS, saveState, STATE_KEY, type KeyValueStore, type Migration,
 } from '../../src/storage/persist';
 
 class MemoryStore implements KeyValueStore {
@@ -72,8 +72,32 @@ describe('versioned persistence', () => {
     const current = createInitialState();
     const { briefingAcknowledged: _drop, ...legacy } = current;
     store.setItem(STATE_KEY, JSON.stringify({ ...legacy, schemaVersion: 0 }));
-    const r = loadState(store, { 0: (s) => ({ ...s, schemaVersion: 1, briefingAcknowledged: false }) });
+    const r = loadState(store, { ...MIGRATIONS, 0: (s) => ({ ...s, schemaVersion: 1, briefingAcknowledged: false }) });
     expect(r).toMatchObject({ kind: 'loaded', migratedFrom: 0 });
+  });
+
+  it('loads a real v1 state saved by Phases 02–03 and keeps the learner and progress (v1 → v2)', () => {
+    const store = new MemoryStore();
+    const learnerId = '6f1c2a54-3b0e-4f5e-9c8a-1d2e3f4a5b6c';
+    const v1 = {
+      schemaVersion: 1,
+      appVersion: '0.3.0',
+      contentVersion: 'map01-c0.1',
+      learner: { learnerId, languageLevel: 'A2', createdAt: '2026-12-15T01:00:00.000Z', updatedAt: '2026-12-15T01:00:00.000Z' },
+      session: null,
+      briefingAcknowledged: true,
+      cycle: { current: 'encounter', completed: {}, mapCompleted: false },
+      rewards: { xp: 0, stars: 0, badges: [] },
+      settings: { audioMuted: true, reducedMotion: 'system', highContrast: false, textSize: 'normal', tutorialSeen: true },
+    };
+    store.setItem(STATE_KEY, JSON.stringify(v1));
+    const r = loadState(store);
+    expect(r).toMatchObject({ kind: 'loaded', migratedFrom: 1 });
+    if (r.kind !== 'loaded') throw new Error('not loaded');
+    expect(r.state.learner?.learnerId).toBe(learnerId);
+    expect(r.state.settings.audioMuted).toBe(true);
+    expect(r.state.encounter).toEqual({ clues: {} });
+    expect(r.state.vocabulary).toEqual({}); // no word is marked seen or learned by migrating
   });
 
   it('never throws when storage itself is unavailable', () => {

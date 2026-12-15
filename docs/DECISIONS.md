@@ -49,3 +49,22 @@
 | Selected object is "pinned" in the marker layout; sideways offsets are tried before clustering | Keeps the selected marker visible and focusable; fewer clusters on small screens. |
 | `?assetFail=<id>` query flag and `window.__w2wDebug` | Test hooks only: the flag can only make one object use its fallback box; the debug object is read-only and contains no learner data. Review again before the Phase 10 release. |
 
+## Gate 03 (2026-12-15)
+
+Approved as presented: procedural canteen look, 249 KB gzip 3D chunk accepted for now, real-device testing later, merge to `main` and start Phase 04.
+
+## Decisions made in Phase 04 (documented, low impact)
+
+| Decision | Reason |
+|---|---|
+| A clue counts only after the meaning prediction is answered (a guess or "Not sure") | Spec: "tap … at least three relevant objects" **and** "make predictions"; a tap alone is not exploration. |
+| Predictions are never shown as right/wrong in the canteen; the word card shows the check | Keeps Encounter about prior knowledge, not a quiz; no answer is revealed before Notice. |
+| The first prediction is kept and cannot be changed | It is prior-knowledge evidence. |
+| Prediction options: the correct Thai meaning + two other target words' meanings, fixed order per word | Same card after reload; answer not always first (unit test). |
+| Exposure dwell 5 s counts only while the page is visible | Matches the Gate 01 default; a hidden tab is not reading. |
+| Muted or failed audio does not count as listening; reading still completes a card | Honest evidence; no penalty for accessibility or device limits (spec §11, §16). |
+| Speech requests an en-GB voice; if none exists, another English voice is used and named on screen and in the event | The spec prefers British English but a phone may not have it. |
+| Evidence events in their own storage key, capped at 3,000 | A full Map 01 run is a few hundred events; keeps saves fast and under quota. |
+| XP: 5 per explored clue, 10 for Encounter, 30 for Notice | Spec §11 "small XP" / "XP"; motivation only. |
+| W03 clue uses "pieces" instead of "strips" | A2 vocabulary (content audit). |
+

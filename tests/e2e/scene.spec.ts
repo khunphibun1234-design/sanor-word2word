@@ -1,5 +1,5 @@
 import { expect, test } from './fixtures';
-import { debug, freeCanvasPoint, newLearner, waitForHeadingFocus, waitForScene } from './helpers';
+import { closeClue, debug, freeCanvasPoint, newLearner, pickFromList, waitForHeadingFocus, waitForScene } from './helpers';
 
 const ALL_IDS = ['menu-board', 'rice-tray', 'noodle-bowl', 'water-fridge', 'chicken-tray', 'chilli-sign', 'order-ticket', 'price-label', 'change-tray', 'budget-card', 'vendor'];
 const MAX_DISTANCE = 14;
@@ -79,9 +79,9 @@ test.describe('3D School Canteen', () => {
     await waitForScene(page);
     const before = (await page.locator('.canvas-host').boundingBox())!;
     for (const id of ['budget-card', 'water-fridge', 'vendor']) {
-      await page.getByRole('button', { name: 'Object list' }).click();
-      await page.getByTestId('object-list-dialog').locator(`[data-object="${id}"]`).click();
+      await pickFromList(page, id);
       await expect(page.getByTestId('selected-object')).toBeVisible();
+      await closeClue(page);
       const after = (await page.locator('.canvas-host').boundingBox())!;
       expect(Math.abs(after.height - before.height), 'stage height changed on selection').toBeLessThan(1);
       const anchor = (await debug(page)).anchors.find((a) => a.id === id)!;
@@ -93,11 +93,10 @@ test.describe('3D School Canteen', () => {
   test('the identified vendor and the menu/price area are selectable', async ({ page }) => {
     await newLearner(page);
     await waitForScene(page);
-    await page.getByRole('button', { name: 'Object list' }).click();
-    await page.getByTestId('object-list-dialog').locator('[data-object="vendor"]').click();
+    await pickFromList(page, 'vendor');
     await expect(page.getByTestId('selected-object')).toContainText('Vendor');
-    await page.getByRole('button', { name: 'Object list' }).click();
-    await page.getByTestId('object-list-dialog').locator('[data-object="price-label"]').click();
+    await closeClue(page);
+    await pickFromList(page, 'price-label');
     await expect(page.getByTestId('selected-object')).toContainText('Price label');
   });
 

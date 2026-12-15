@@ -6,8 +6,10 @@
  */
 import { z } from 'zod';
 import { STAGES } from '../learning/cycle/wordLinkLife';
+import { WORD_IDS } from '../missions/map01-canteen/content';
 
-export const SCHEMA_VERSION = 1;
+/** v2 (Phase 04): adds `encounter` and `vocabulary`. */
+export const SCHEMA_VERSION = 2;
 
 const isoDate = z.iso.datetime();
 
@@ -68,6 +70,36 @@ export const settingsSchema = z.object({
 });
 export type Settings = z.infer<typeof settingsSchema>;
 
+const wordIdSchema = z.enum(WORD_IDS);
+
+/** Encounter clue explored: opened, then a meaning prediction (or "unsure"). */
+export const clueRecordSchema = z.object({
+  viewedAt: isoDate,
+  prediction: z.union([wordIdSchema, z.literal('unsure')]).nullable(),
+  predictedAt: isoDate.nullable(),
+});
+export const encounterStateSchema = z.object({ clues: z.partialRecord(wordIdSchema, clueRecordSchema) });
+
+/** Spec §13 VocabularyProgress, plus Notice exposure fields (cardOpenedCount, exampleViewed, exposedAt). */
+export const vocabularyProgressSchema = z.object({
+  learnerId: z.uuid(),
+  wordId: wordIdSchema,
+  meaningViewed: z.boolean(),
+  cardOpenedCount: z.number().int().min(0),
+  audioPlayedCount: z.number().int().min(0),
+  exampleViewed: z.boolean(),
+  exposedAt: isoDate.nullable(),
+  firstRetrievalCorrect: z.boolean().nullable(),
+  latestRetrievalCorrect: z.boolean().nullable(),
+  retrievalAttempts: z.number().int().min(0),
+  sentenceUseCount: z.number().int().min(0),
+  interactionUseObserved: z.boolean(),
+  transferUseObserved: z.boolean(),
+  lastReviewedAt: isoDate.nullable(),
+  nextReviewAt: isoDate.nullable(),
+});
+export type VocabularyProgressRecord = z.infer<typeof vocabularyProgressSchema>;
+
 export const appStateSchema = z.object({
   schemaVersion: z.literal(SCHEMA_VERSION),
   appVersion: z.string(),
@@ -78,5 +110,7 @@ export const appStateSchema = z.object({
   cycle: cycleStateSchema,
   rewards: rewardsSchema,
   settings: settingsSchema,
+  encounter: encounterStateSchema,
+  vocabulary: z.partialRecord(wordIdSchema, vocabularyProgressSchema),
 });
 export type AppState = z.infer<typeof appStateSchema>;

@@ -15,7 +15,9 @@ export const BACKUP_KEY = `${STORAGE_PREFIX}:state-backup`;
 /** Migration n converts a stored object at schemaVersion n into n+1. */
 export type Migration = (old: Record<string, unknown>) => Record<string, unknown>;
 export const MIGRATIONS: Record<number, Migration> = {
-  // v1 is the first released schema; add `1: (s) => ({ ...s, schemaVersion: 2, ... })` when it changes.
+  // v1 (Phases 02–03) → v2 (Phase 04): no Encounter clues or vocabulary progress existed yet.
+  // A learner whose stored cycle somehow shows Encounter/Notice complete keeps it; nothing is invented.
+  1: (s) => ({ ...s, schemaVersion: 2, encounter: { clues: {} }, vocabulary: {} }),
 };
 
 export interface KeyValueStore {
@@ -35,6 +37,8 @@ export function createInitialState(): AppState {
     cycle: initialCycle(),
     rewards: { xp: 0, stars: 0, badges: [] },
     settings: { audioMuted: false, reducedMotion: 'system', highContrast: false, textSize: 'normal', tutorialSeen: false },
+    encounter: { clues: {} },
+    vocabulary: {},
   };
 }
 

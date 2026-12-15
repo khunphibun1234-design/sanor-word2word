@@ -6,7 +6,14 @@
 import { create } from 'zustand';
 import { APP_VERSION, CONTENT_VERSION, MAP01 } from '../data/brand';
 import { displayNameSchema, type AppState, type Settings } from '../data/schemas';
-import { enterStage, STAGE_META, type StageId } from '../learning/cycle/wordLinkLife';
+import type { PlayResult } from '../audio/audio';
+import type { EventPayload, EvidenceEventName } from '../evidence/eventContract';
+import { createRecorder, type EvidenceRecorder } from '../evidence/recorder';
+import { completeStage, enterStage, frontier, STAGE_META, type StageId } from '../learning/cycle/wordLinkLife';
+import { encounterReady, exploredCount, predict, viewClue, type Prediction } from '../learning/encounter/encounter';
+import { exposedCount, noticeReady, openCard, recordAudio, recordExampleDwell } from '../learning/vocabulary/exposure';
+import { word, type WordId } from '../missions/map01-canteen/content';
+import { XP } from '../rewards/xp';
 import { clearBackup, createInitialState, loadState, saveState, STATE_KEY, type KeyValueStore, type LoadResult } from '../storage/persist';
 import { navigate, screenFromHash, SCREEN_META, STAGE_SCREEN, type NavError, type ScreenId } from './screens';
 
@@ -36,6 +43,16 @@ export interface AppStore {
   showNotice(text: string): void;
   dismissNotice(): void;
   eraseAllData(): void;
+
+  // Stage 1 Encounter
+  viewClue(wordId: WordId): void;
+  predictClue(wordId: WordId, prediction: Prediction): void;
+  // Stage 2 Notice
+  openWordCard(wordId: WordId): void;
+  wordAudioPlayed(wordId: WordId, clip: 'word' | 'example', result: PlayResult, rate: 'normal' | 'slow'): void;
+  exampleDwell(wordId: WordId, dwellMs: number): void;
+  /** Read-only access to the local evidence log (tests, teacher export later). */
+  evidence: EvidenceRecorder;
 }
 
 export function describeNavError(e: NavError): string {
@@ -74,6 +91,27 @@ export const createAppStore = (storage: KeyValueStore | null = browserStore()) =
     const commit = (data: AppState) => {
       set({ data });
       if (storage) saveState(storage, data);
+    };
+
+    const evidence = createRecorder(storage, () => {
+      const { session } = get().data;
+      return session ? { sessionId: session.sessionId, learnerId: session.learnerId, appVersion: APP_VERSION, contentVersion: CONTENT_VERSION } : null;
+    });
+    /** Record an evidence event; returns its id (used as the stage-completion evidence reference). */
+    const record = (name: EvidenceEventName, stage: StageId, payload: EventPayload): string | null => {
+      const r = evidence.record(name, stage, payload);
+      return r.ok ? r.event.eventId : null;
+    };
+
+    /** Complete `stage` if it is the frontier and `ready`; records the completion event first (spec §15.4: no completion without evidence). */
+    const completeIfReady = (data: AppState, stage: StageId, ready: boolean, name: EvidenceEventName, payload: EventPayload, xp: number): AppState => {
+      if (!ready || frontier(data.cycle) !== stage) return data;
+      const ref = record(name, stage, payload);
+      if (!ref) return data;
+      const r = completeStage(data.cycle, stage, ref, new Date().toISOString());
+      if (!r.ok) return data;
+      const session = data.session ? { ...data.session, currentStage: r.state.current } : null;
+      return { ...data, cycle: r.state, session, rewards: { ...data.rewards, xp: data.rewards.xp + xp } };
     };
 
     return {
@@ -137,7 +175,9 @@ export const createAppStore = (storage: KeyValueStore | null = browserStore()) =
       },
 
       acknowledgeBriefing() {
-        commit({ ...get().data, briefingAcknowledged: true });
+        const data = get().data;
+        if (!data.briefingAcknowledged && !data.cycle.completed.encounter) record('encounter_started', 'encounter', { storyAcknowledged: true });
+        commit({ ...data, briefingAcknowledged: true });
         get().go('explore');
       },
 
@@ -178,13 +218,70 @@ export const createAppStore = (storage: KeyValueStore | null = browserStore()) =
       },
 
       eraseAllData() {
+        evidence.clear();
         if (storage) {
           storage.removeItem(STATE_KEY);
           clearBackup(storage);
         }
         set({ boot: 'ready', data: createInitialState(), screen: 'splash', notice: null });
       },
+
+      evidence,
+
+      viewClue(wordId) {
+        const data = get().data;
+        if (!data.learner) return;
+        const first = !data.encounter.clues[wordId];
+        const encounter = viewClue(data.encounter, wordId, new Date().toISOString());
+        record('scene_clue_viewed', 'encounter', { wordId, objectId: word(wordId).sceneObjectId, firstView: first });
+        if (first) commit({ ...data, encounter });
+      },
+
+      predictClue(wordId, prediction) {
+        const data = get().data;
+        if (!data.learner) return;
+        const r = predict(data.encounter, wordId, prediction, new Date().toISOString());
+        if (!r.ok) return;
+        // Prior knowledge only: `matches` is evidence for the teacher, never mastery or a score shown as right/wrong.
+        record('prior_word_prediction', 'encounter', { wordId, prediction, matches: prediction === 'unsure' ? null : prediction === wordId });
+        let next: AppState = { ...data, encounter: r.state, rewards: { ...data.rewards, xp: data.rewards.xp + XP.encounterClue } };
+        next = completeIfReady(next, 'encounter', encounterReady(r.state, next.briefingAcknowledged), 'encounter_completed', { cluesExplored: exploredCount(r.state) }, XP.encounterComplete);
+        commit(next);
+      },
+
+      openWordCard(wordId) {
+        const data = get().data;
+        if (!data.learner) return;
+        const vocabulary = openCard(data.vocabulary, data.learner.learnerId, wordId);
+        record('word_card_opened', 'notice', { wordId, openCount: vocabulary[wordId]!.cardOpenedCount });
+        commit({ ...data, vocabulary });
+      },
+
+      wordAudioPlayed(wordId, clip, result, rate) {
+        // Only audio that really played counts. Muted or unavailable audio is not evidence of listening.
+        if (result.mode !== 'tts' && result.mode !== 'recorded') return;
+        const data = get().data;
+        const r = recordAudio(data.vocabulary, wordId, new Date().toISOString());
+        if (!r.ok) return;
+        record('word_audio_played', 'notice', { wordId, clip, mode: result.mode, voiceLang: result.voiceLang, rate });
+        afterExposure({ ...data, vocabulary: r.state });
+      },
+
+      exampleDwell(wordId, dwellMs) {
+        const data = get().data;
+        const before = data.vocabulary[wordId];
+        if (!before || before.exampleViewed) return;
+        const r = recordExampleDwell(data.vocabulary, wordId, dwellMs, new Date().toISOString());
+        if (!r.ok || !r.state[wordId]?.exampleViewed) return;
+        record('word_example_viewed', 'notice', { wordId, dwellMs: Math.round(dwellMs) });
+        afterExposure({ ...data, vocabulary: r.state });
+      },
     };
+
+    // Declared after `return` but hoisted: completes Notice once all ten words are exposed.
+    function afterExposure(next: AppState) {
+      commit(completeIfReady(next, 'notice', noticeReady(next.vocabulary), 'notice_completed', { wordsExposed: exposedCount(next.vocabulary) }, XP.noticeComplete));
+    }
   });
 
 export const useApp = createAppStore();

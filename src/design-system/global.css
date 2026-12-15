@@ -1196,3 +1196,298 @@ dialog.sheet-dialog::backdrop {
     display: none;
   }
 }
+
+/* ---------- Phase 04: Encounter clues ---------- */
+.small {
+  font-size: var(--fs-sm);
+}
+.clue {
+  display: grid;
+  gap: var(--s3);
+}
+.clue-icon {
+  font-size: 40px;
+  line-height: 1;
+}
+.clue-line {
+  display: grid;
+  gap: var(--s1);
+}
+.clue-quote {
+  font-size: var(--fs-md);
+  font-weight: 600;
+  padding: var(--s2) var(--s3);
+  border-left: 4px solid var(--orange);
+  background: var(--surface);
+  border-radius: 0 12px 12px 0;
+}
+.predict {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--s2);
+}
+.predict legend {
+  padding: 0;
+  margin-bottom: var(--s2);
+  font-weight: 650;
+}
+.predict legend [lang='th'] {
+  display: block;
+  font-weight: 500;
+}
+.predict-options {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--s2);
+}
+.predict-options .btn {
+  justify-content: flex-start;
+  text-align: left;
+}
+@media (min-width: 480px) {
+  .predict-options {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+.predict-done {
+  display: grid;
+  gap: var(--s3);
+  padding: var(--s3);
+  border-radius: var(--radius);
+  background: var(--mint);
+}
+
+/* Mission panel progress rows (one row on small phones) */
+.progress-row {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  min-height: 44px;
+}
+.progress-row {
+  flex-wrap: wrap;
+}
+.progress-row p {
+  margin: 0;
+  flex: 1 1 180px;
+  min-width: 0;
+}
+.progress-row .pill {
+  background: var(--surface);
+  color: var(--ink);
+  border: 2px solid var(--control-line);
+}
+.progress-row .pill-done {
+  background: var(--mint);
+  border-color: var(--emerald);
+}
+.progress-row .btn {
+  flex: none;
+}
+.clue-dots {
+  display: inline-flex;
+  gap: 6px;
+  flex: none;
+}
+.clue-dot {
+  display: inline-grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 2px dashed var(--control-line);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  color: var(--ink-soft);
+}
+.clue-dots-label {
+  align-self: center;
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  color: var(--ink-soft);
+}
+.clue-dot[data-on='true'] {
+  border-style: solid;
+  border-color: var(--emerald);
+  background: var(--emerald);
+  color: #fff;
+}
+
+/* ---------- Phase 04: Notice word cards ---------- */
+.notice {
+  position: absolute;
+  inset: 0 calc(var(--sar) + var(--s2)) 0 calc(var(--sal) + var(--s2));
+  overflow-y: auto;
+  padding: var(--s4);
+  border-radius: var(--radius-lg);
+  background: var(--paper);
+  color: var(--ink);
+}
+.notice-head h1 {
+  font-size: var(--fs-lg);
+}
+.notice-head {
+  margin-bottom: var(--s3);
+}
+.word-grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
+  gap: var(--s2);
+}
+.word-tile {
+  appearance: none;
+  width: 100%;
+  min-height: 60px;
+  display: grid;
+  grid-template-columns: 30px 1fr;
+  grid-template-areas: 'icon word' 'icon status';
+  align-items: center;
+  column-gap: var(--s2);
+  padding: var(--s2) var(--s3);
+  border: 2px solid var(--control-line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.word-tile-icon {
+  grid-area: icon;
+  font-size: 24px;
+}
+.word-tile-en {
+  grid-area: word;
+  font-size: var(--fs-md);
+  font-weight: 750;
+  line-height: 1.2;
+}
+.word-tile-status {
+  grid-area: status;
+  font-size: var(--fs-xs);
+  font-weight: 650;
+  color: var(--ink-soft);
+}
+.word-tile[data-status='opened'] {
+  border-style: dashed;
+  border-color: var(--orange-ink);
+}
+.word-tile[data-status='done'] {
+  border-color: var(--emerald);
+  background: var(--mint);
+}
+.word-tile[data-status='done'] .word-tile-status {
+  color: var(--emerald);
+}
+
+.word-card {
+  display: grid;
+  gap: var(--s3);
+}
+.word-card:focus {
+  outline: none;
+}
+.word-card:focus-visible {
+  box-shadow: var(--focus);
+  border-radius: 8px;
+}
+.wc-head {
+  display: grid;
+  grid-template-columns: 56px 1fr;
+  gap: var(--s3);
+  align-items: center;
+}
+.wc-icon {
+  font-size: 44px;
+  text-align: center;
+}
+.wc-head p {
+  margin: 0;
+}
+.wc-syllables {
+  display: flex;
+  gap: 6px;
+  font-size: var(--fs-md);
+  color: var(--ink-soft);
+}
+.wc-syllables span + span::before {
+  content: '·';
+  margin-right: 6px;
+}
+.wc-syllables .stress {
+  color: var(--ink);
+  font-weight: 800;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.wc-pos {
+  display: block;
+}
+.wc-meaning [lang='th'] {
+  font-size: var(--fs-lg);
+  font-weight: 700;
+}
+.wc-guess {
+  margin: 0;
+  padding: var(--s2) var(--s3);
+  border-radius: 12px;
+  background: var(--mint);
+}
+.wc-example {
+  display: grid;
+  gap: 2px;
+  padding: var(--s3);
+  border-radius: var(--radius);
+  background: var(--surface);
+  border: 1px solid var(--line);
+}
+.wc-example p {
+  margin: 0;
+}
+.wc-example-en {
+  font-size: var(--fs-md);
+  font-weight: 600;
+}
+.wc-audio {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2);
+}
+.slow-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--tap);
+  padding: 0 var(--s2);
+  font-weight: 650;
+}
+.slow-toggle input {
+  width: 22px;
+  height: 22px;
+  accent-color: var(--emerald);
+}
+.wc-caption,
+.wc-status {
+  margin: 0;
+}
+.wc-caption {
+  color: var(--ink-soft);
+  min-height: 1.4em;
+}
+
+/* Short portrait phones: the mission panel body is one 48px row, so progress rows show only their compact parts. */
+@media (orientation: portrait) and (max-height: 699px) {
+  .progress-row p {
+    display: none;
+  }
+  .progress-row {
+    min-height: 0;
+  }
+}
+
