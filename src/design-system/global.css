@@ -477,7 +477,245 @@ p {
   font-size: var(--fs-sm);
 }
 
-/* ---------- Scene placeholder (Phase 03 replaces with 3D) ---------- */
+/* ---------- 3D canteen ---------- */
+.canteen-view {
+  position: absolute;
+  inset: 0;
+}
+.canvas-host {
+  position: absolute;
+  inset: 0 calc(var(--sar) + var(--s2)) 0 calc(var(--sal) + var(--s2));
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  background: #cfe7df;
+}
+.canvas-host:focus-visible {
+  box-shadow: inset 0 0 0 3px var(--gold);
+}
+.canvas-host canvas {
+  display: block;
+}
+.leader-lines {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.leader-lines line {
+  stroke: var(--ink);
+  stroke-width: 2;
+  stroke-dasharray: 3 3;
+}
+.leader-lines circle {
+  fill: var(--ink);
+}
+.markers {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.markers li {
+  position: absolute;
+  left: -22px;
+  top: -22px;
+  will-change: transform;
+}
+.marker {
+  pointer-events: auto;
+  position: relative;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border-radius: 50%;
+  border: 3px solid var(--cream);
+  background: var(--emerald);
+  color: #fff;
+  font: inherit;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  box-shadow: 0 2px 0 var(--emerald-deep), 0 6px 14px -6px rgb(0 0 0 / 0.6);
+  touch-action: manipulation;
+}
+.marker[data-kind='character'] {
+  background: var(--orange);
+}
+.marker[aria-pressed='true'] {
+  background: var(--gold);
+  border-color: var(--ink);
+}
+.marker-icon {
+  font-size: 20px;
+  line-height: 1;
+}
+.marker.cluster {
+  background: var(--ink);
+  border-color: var(--gold);
+  color: var(--gold);
+  font-weight: 800;
+  font-size: var(--fs-md);
+}
+.marker-label {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--ink);
+  color: #fff;
+  font-size: var(--fs-xs);
+  font-weight: 650;
+}
+.marker-label[data-v='above'] {
+  top: auto;
+  bottom: calc(100% + 4px);
+}
+.marker-label[data-h='start'] {
+  left: 0;
+  transform: none;
+}
+.marker-label[data-h='end'] {
+  left: auto;
+  right: 0;
+  transform: none;
+}
+.scene-tools {
+  position: absolute;
+  right: calc(var(--sar) + var(--s3));
+  bottom: var(--s3);
+  display: flex;
+  gap: var(--s2);
+}
+.tool-btn {
+  appearance: none;
+  min-height: var(--tap);
+  padding: 0 var(--s3);
+  border: 2px solid var(--ink);
+  border-radius: 999px;
+  background: var(--cream);
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 2px 0 var(--ink);
+  touch-action: manipulation;
+}
+.list-mode {
+  position: absolute;
+  inset: 0 calc(var(--sar) + var(--s2)) 0 calc(var(--sal) + var(--s2));
+  overflow-y: auto;
+  padding: var(--s4);
+  border-radius: var(--radius-lg);
+  background: var(--paper);
+  color: var(--ink);
+  display: grid;
+  align-content: start;
+  gap: var(--s3);
+}
+.list-mode h1 {
+  font-size: var(--fs-lg);
+}
+.list-mode-note {
+  font-size: var(--fs-sm);
+  color: var(--ink-soft);
+}
+.object-list ul {
+  list-style: none;
+  margin: 0 0 var(--s3);
+  padding: 0;
+  display: grid;
+  gap: var(--s2);
+}
+.object-item {
+  appearance: none;
+  width: 100%;
+  min-height: var(--tap);
+  display: grid;
+  grid-template-columns: 40px 1fr;
+  gap: var(--s3);
+  align-items: center;
+  text-align: left;
+  padding: var(--s2) var(--s3);
+  border: 2px solid var(--control-line);
+  border-radius: 14px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+.object-item[aria-pressed='true'] {
+  border-color: var(--emerald);
+  background: var(--mint);
+}
+.object-icon {
+  font-size: 26px;
+  text-align: center;
+}
+.object-text {
+  display: grid;
+}
+.object-text span {
+  font-size: var(--fs-xs);
+  color: var(--ink-soft);
+}
+.found {
+  display: grid;
+  grid-template-columns: 44px 1fr;
+  gap: var(--s3);
+  align-items: start;
+}
+.found-icon {
+  font-size: 32px;
+  line-height: 44px;
+  text-align: center;
+}
+.found-title {
+  font-weight: 750;
+  font-size: var(--fs-md);
+}
+.phase-note {
+  margin-top: var(--s1);
+  font-size: var(--fs-xs);
+  color: var(--emerald);
+  font-weight: 650;
+}
+.tutorial {
+  display: grid;
+  gap: var(--s3);
+}
+.tutorial h3 {
+  font-size: var(--fs-lg);
+}
+.tutorial-dots {
+  display: flex;
+  gap: 6px;
+}
+.tutorial-dots span {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--line);
+}
+.tutorial-dots span.on {
+  background: var(--emerald);
+  width: 22px;
+  border-radius: 999px;
+}
+.tutorial-actions {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--s2);
+}
+
+/* ---------- Scene placeholder (no longer used in game; kept for reference screens) ---------- */
 .scene-placeholder {
   position: absolute;
   inset: var(--s2) calc(var(--sar) + var(--s2)) var(--s2) calc(var(--sal) + var(--s2));
@@ -913,5 +1151,48 @@ dialog.sheet-dialog::backdrop {
   }
   .objective {
     font-size: var(--fs-md);
+  }
+}
+
+/* Reserve room for the selected-object card so selecting an object never
+   resizes the 3D stage (markers would jump and the fitted camera would re-zoom).
+   Short portrait phones use a compact card instead (below). */
+.sheet-body {
+  min-height: 116px;
+  align-content: start;
+}
+
+/* Short portrait phones (e.g. 320×568, 375×667): the 3D stage is already small,
+   so the selected-object card is compact (one clamped line; the full text stays
+   in the accessibility tree and in the Object list) and takes the same reserved
+   height as the hint. Selecting an object then never resizes the stage. */
+@media (orientation: portrait) and (max-height: 699px) {
+  .sheet-body {
+    height: 48px;
+    min-height: 0;
+    overflow: hidden;
+    align-content: start;
+  }
+  .found {
+    grid-template-columns: 32px 1fr;
+    gap: var(--s2);
+  }
+  .found-icon {
+    font-size: 24px;
+    line-height: 32px;
+  }
+  .found-title {
+    font-size: var(--fs-sm, 1rem);
+    line-height: 1.25;
+  }
+  .found .muted {
+    display: -webkit-box;
+    -webkit-line-clamp: 1;
+    line-clamp: 1;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .found .phase-note {
+    display: none;
   }
 }

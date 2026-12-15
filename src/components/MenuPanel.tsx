@@ -4,12 +4,14 @@ import { Dialog } from './Dialog';
 export function MenuPanel({
   open,
   onClose,
+  onHowToPlay,
   onReport,
   onTeacher,
   onErase,
 }: {
   open: boolean;
   onClose(): void;
+  onHowToPlay(): void;
   onReport(): void;
   onTeacher(): void;
   onErase(): void;
@@ -25,6 +27,9 @@ export function MenuPanel({
         <div className="menu-list">
           <button type="button" className="btn btn-emerald" onClick={close}>
             Resume
+          </button>
+          <button type="button" className="btn btn-ghost" onClick={onHowToPlay}>
+            How to play
           </button>
           <button type="button" className="btn btn-ghost" onClick={onReport}>
             My learning report

@@ -22,8 +22,14 @@ test.describe('accessibility', () => {
     await waitForHeadingFocus(page);
     await axe(page, 'briefing');
     await page.getByRole('button', { name: 'Enter the canteen' }).click();
-    await waitForHeadingFocus(page);
-    await axe(page, 'canteen');
+    await expect(page.getByTestId('tutorial')).toBeVisible();
+    await axe(page, 'tutorial');
+    await page.getByTestId('tutorial').getByRole('button', { name: 'Skip' }).click();
+    await expect.poll(() => page.evaluate(() => (window.__w2wDebug?.markers.length ?? 0) > 0)).toBe(true);
+    await axe(page, 'canteen with 3D markers');
+    await page.getByRole('button', { name: 'Object list' }).click();
+    await axe(page, 'object list dialog');
+    await page.keyboard.press('Escape');
     await page.getByRole('button', { name: 'Pause and menu' }).click();
     await axe(page, 'menu dialog');
     await page.keyboard.press('Escape');
@@ -52,7 +58,7 @@ test.describe('accessibility', () => {
     await waitForHeadingFocus(page);
     await axe(page, 'briefing (high contrast, large text)');
     await page.getByRole('button', { name: 'Enter the canteen' }).click();
-    await waitForHeadingFocus(page);
+    await page.getByTestId('tutorial').getByRole('button', { name: 'Skip' }).click();
     await axe(page, 'canteen (high contrast, large text)');
   });
 

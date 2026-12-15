@@ -1,15 +1,18 @@
-import { Suspense, useState, type ReactNode } from 'react';
+import { useState } from 'react';
 import type { ScreenId } from '../app/screens';
 import { SCREEN_META } from '../app/screens';
+import type { Notice } from '../app/store';
 import { AccessibilityPanel } from '../components/AccessibilityPanel';
-import { AssetFallback, ErrorBoundary, Loading } from '../components/ErrorBoundary';
 import { Hud } from '../components/Hud';
 import { MenuPanel } from '../components/MenuPanel';
 import { MissionSheet } from '../components/MissionSheet';
 import { StageRail } from '../components/StageRail';
 import { Toast } from '../components/Toast';
-import type { Notice } from '../app/store';
+import { Tutorial } from '../components/Tutorial';
 import type { AppState, Settings } from '../data/schemas';
+import { sceneObject, type SceneObjectId } from '../game3d/assets/manifest';
+import { sceneEvents, type SelectionSource } from '../game3d/interactions/sceneEvents';
+import { SceneArea } from '../game3d/SceneArea';
 import { STAGE_META, type StageId } from '../learning/cycle/wordLinkLife';
 import { PhasePlaceholder } from './PhasePlaceholder';
 
@@ -22,16 +25,29 @@ interface Props {
   onErase(): void;
   notice: Notice | null;
   onDismissNotice(): void;
-  /** Slot for the 3D scene (Phase 03). */
-  scene?: ReactNode;
 }
 
 /** In-game layout: HUD, stage rail, stage area, mission panel. */
-export function GameShell({ screen, data, onSelectStage, onGo, onSettings, onErase, notice, onDismissNotice, scene }: Props) {
+export function GameShell({ screen, data, onSelectStage, onGo, onSettings, onErase, notice, onDismissNotice }: Props) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [a11yOpen, setA11yOpen] = useState(false);
+  const [tutorialOpen, setTutorialOpen] = useState(!data.settings.tutorialSeen);
+  const [selected, setSelected] = useState<SceneObjectId | null>(null);
   const stage = STAGE_META[data.cycle.current];
   const isExplore = screen === 'explore';
+
+  const select = (id: SceneObjectId, via: SelectionSource) => {
+    setSelected(id);
+    // Typed placeholder event; Phase 04 turns selections into Encounter clue evidence.
+    sceneEvents.emit({ type: 'scene_object_selected', objectId: id, via, at: new Date().toISOString() });
+  };
+
+  const closeTutorial = () => {
+    setTutorialOpen(false);
+    if (!data.settings.tutorialSeen) onSettings({ tutorialSeen: true });
+  };
+
+  const obj = selected ? sceneObject(selected) : null;
 
   return (
     <div className="game">
@@ -44,23 +60,7 @@ export function GameShell({ screen, data, onSelectStage, onGo, onSettings, onEra
       <StageRail cycle={data.cycle} rewards={data.rewards} onSelect={onSelectStage} />
       <main className="stage" id="main" data-testid="stage-area">
         {isExplore ? (
-          <ErrorBoundary fallback={(reset) => <AssetFallback what="The canteen scene" onRetry={reset} />}>
-            <Suspense fallback={<Loading label="Loading the canteen…" />}>
-              {scene ?? (
-                <div className="scene-placeholder" data-testid="scene-placeholder">
-                  <div style={{ display: 'grid', gap: 'var(--s2)', justifyItems: 'center' }}>
-                    <h1 className="sr-only" tabIndex={-1} data-autofocus>
-                      School Canteen
-                    </h1>
-                    <p>
-                      <strong>3D School Canteen</strong>
-                    </p>
-                    <p>The 3D scene is built in Phase 03. This area is reserved for it.</p>
-                  </div>
-                </div>
-              )}
-            </Suspense>
-          </ErrorBoundary>
+          <SceneArea selectedId={selected} onSelect={select} />
         ) : (
           <PhasePlaceholder meta={SCREEN_META[screen]} onBack={() => onGo('explore')} backLabel="Back to the canteen" dark />
         )}
@@ -68,14 +68,34 @@ export function GameShell({ screen, data, onSelectStage, onGo, onSettings, onEra
       </main>
       {isExplore && (
         <MissionSheet objective={stage.objective}>
-          <p className="muted">
-            Stage {stage.number}: {stage.label}. Clues in the canteen arrive in Phase 03.
-          </p>
+          {obj ? (
+            <div className="found" data-testid="selected-object" aria-live="polite">
+              <span className="found-icon" aria-hidden="true">
+                {obj.icon}
+              </span>
+              <div>
+                <p className="found-title">
+                  <span className="sr-only">Selected: </span>
+                  {obj.label}
+                </p>
+                <p className="muted">{obj.description}</p>
+                <p className="phase-note">Clue activities for this object are added in Phase 04.</p>
+              </div>
+            </div>
+          ) : (
+            <p className="muted" data-testid="scene-hint">
+              Tap a round marker in the canteen, or open the <strong>Object list</strong>.
+            </p>
+          )}
         </MissionSheet>
       )}
       <MenuPanel
         open={menuOpen}
         onClose={() => setMenuOpen(false)}
+        onHowToPlay={() => {
+          setMenuOpen(false);
+          setTutorialOpen(true);
+        }}
         onReport={() => {
           setMenuOpen(false);
           onGo('report');
@@ -90,6 +110,7 @@ export function GameShell({ screen, data, onSelectStage, onGo, onSettings, onEra
         }}
       />
       <AccessibilityPanel open={a11yOpen} settings={data.settings} onChange={onSettings} onClose={() => setA11yOpen(false)} />
+      {isExplore && <Tutorial open={tutorialOpen} onClose={closeTutorial} />}
     </div>
   );
 }

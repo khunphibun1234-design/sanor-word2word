@@ -10,11 +10,11 @@ This repository contains the **Map 01: School Canteen — Lunch Mission** vertic
 
 The authoritative specification is [`CLAUDE_MASTER_BUILD_PROMPT_SANOR_WORD2WORLD.md`](CLAUDE_MASTER_BUILD_PROMPT_SANOR_WORD2WORLD.md).
 
-## Current status: Phase 02 (Application Shell and Design System)
+## Current status: Phase 03 (3D School Canteen and accessible alternative)
 
 | Works now | Not built yet |
 |---|---|
-| Splash, learner card (pseudonymous ID), mission briefing, in-game shell with HUD, 7-stage WORD–LINK–LIFE rail with locks, mission panel, menu, accessibility settings, offline install, safe reset of damaged saved data | 3D canteen (Phase 03), all learning activities (Phases 04–07), speaking evidence, report and teacher dashboard (Phase 08) |
+| Splash, learner card (pseudonymous ID), mission briefing, in-game shell with HUD, 7-stage WORD–LINK–LIFE rail with locks, mission panel, menu, accessibility settings, offline install, safe reset of damaged saved data. **Explorable 3D canteen** (10 word objects + vendor, guided camera, tap/drag/pinch/keyboard), **Object list** alternative, list mode without WebGL, first-run tutorial | All learning activities (Phases 04–07), speaking evidence, report and teacher dashboard (Phase 08) |
 
 Screens whose content belongs to a later phase show a labelled "Not built yet · Phase NN" panel. They do not pretend to work.
 See [`docs/DELIVERABLES.md`](docs/DELIVERABLES.md) for the status of every deliverable.
@@ -49,10 +49,12 @@ src/
   data/           brand/naming lock, Zod schemas for stored state
   storage/        versioned local persistence, migrations, safe reset
   screens/        Splash, Welcome, Briefing, GameShell, placeholders, reset screen
+  game3d/         3D canteen: manifest, camera maths, marker layout, scene events (pure),
+                  entities + scene (Three.js / React Three Fiber, lazy-loaded), object list
 tests/
-  unit/           pure logic (cycle, navigation locks, persistence, schemas)
+  unit/           pure logic (cycle, navigation locks, persistence, schemas, camera, markers)
   integration/    React + store (jsdom)
-  e2e/            Playwright: journeys, locks, responsive, accessibility, offline
+  e2e/            Playwright: journeys, locks, responsive, accessibility, offline, 3D scene, no-WebGL
 docs/             gap analysis, architecture, decisions, QA results, deliverables
 ```
 

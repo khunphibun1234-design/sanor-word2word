@@ -1,13 +1,13 @@
-# Architecture (as implemented at Phase 02)
+# Architecture (as implemented at Phase 03)
 
 Status words: **implemented** = code exists and is tested; **specified** = designed in `PHASE-01-GAP-ANALYSIS.md`, not built.
 
 ## Layers
 
-| Layer (spec §15.2) | Phase 02 status | Where |
+| Layer (spec §15.2) | Status (Phase 03) | Where |
 |---|---|---|
 | Presentation: Student UI | Implemented (shell only) | `src/screens/`, `src/components/` |
-| Presentation: 3D World | Specified (Phase 03); slot reserved inside an error boundary + Suspense | `GameShell.tsx` `scene` prop |
+| Presentation: 3D World | Implemented (explore only; no learning activities attached yet) | `src/game3d/` |
 | Presentation: Teacher Dashboard | Specified (Phase 08); entry `#teacher` works | placeholder |
 | Application: Learning Cycle Controller | Implemented (order + locks); stage completion rules come in Phases 04–07 | `learning/cycle/wordLinkLife.ts`, `app/store.ts` |
 | Application: screen/boot machines | Implemented | `app/screens.ts`, `app/store.ts` |
@@ -15,7 +15,7 @@ Status words: **implemented** = code exists and is tested; **specified** = desig
 | Infrastructure: local storage | Implemented (versioned, migrations, safe reset) | `storage/persist.ts` |
 | Infrastructure: offline shell | Implemented (Workbox precache via vite-plugin-pwa) | `vite.config.ts` |
 
-**Rule:** `learning/`, `data/`, `storage/` and `app/screens.ts` import neither React nor Three.js. They are pure and unit-tested.
+**Rule:** `learning/`, `data/`, `storage/`, `app/screens.ts` and `game3d/{assets,camera,interactions}/` import neither React nor Three.js. They are pure and unit-tested.
 The Zustand store (`app/store.ts`) only wires pure functions together and persists after each change.
 
 ## State machines implemented
@@ -59,7 +59,7 @@ Adding fields later = bump `SCHEMA_VERSION` + add `MIGRATIONS[1]`.
 | vitest, jsdom, @testing-library/* | unit and integration tests |
 | @playwright/test 1.63, @axe-core/playwright | E2E and automated accessibility checks |
 
-Three.js / React Three Fiber are **not** installed yet; they arrive in Phase 03.
+| three 0.187, @react-three/fiber 9 | 3D canteen. Drei and post-processing are deliberately not used (size, and nothing in the scene needs them). |
 
 ## Design system
 
@@ -67,3 +67,20 @@ Three.js / React Three Fiber are **not** installed yet; they arrive in Phase 03.
 Accessibility settings set `data-motion`, `data-contrast`, `data-text` on `<html>`; CSS reacts to those attributes. Reduced motion follows the device unless the learner overrides it.
 Layout: HUD → stage rail → stage area → mission panel (bottom sheet). In landscape phones the mission panel moves to the side.
 Safe areas use `env(safe-area-inset-*)` with `viewport-fit=cover`; height uses `100dvh`.
+
+## 3D School Canteen (`src/game3d/`)
+
+| Module | Role | Tested by |
+|---|---|---|
+| `assets/manifest.ts` | The 11 scene objects (10 word objects W01–W10 + vendor): label, description, kind, curriculum areas, 3D anchor, marker priority, optional model file | unit |
+| `camera/guidedOrbit.ts` | Pure orbit maths: azimuth ±55°, polar 48–80°, distance 4.5–14; drag/zoom; `defaultOrbitFor(aspect)` steps back on tall portrait stages so the whole counter fits | unit |
+| `interactions/markerLayout.ts` | Pure screen-space marker layout: priority → vertical offsets → sideways offsets → clusters; `pinned` keeps the selected object single; 60 px kept free for tool buttons | unit (incl. 200 random crowded layouts) |
+| `interactions/sceneEvents.ts` | Typed scene events (`scene_object_selected`, `scene_camera_reset`, `scene_list_opened`, `scene_webgl_unavailable`, `scene_asset_fallback`). No learner data. The Phase 04 event recorder will subscribe here. | unit |
+| `webgl.ts` | WebGL detection; `?assetFail=<id>` test hook | E2E |
+| `entities/*`, `scenes/CanteenScene.tsx` | Procedural low-poly canteen (shared Lambert materials, instancing, blob shadows, one canvas texture); projects anchors to screen each frame drawn | E2E (draw calls, triangles) |
+| `CanteenView.tsx` (lazy chunk) | Canvas host: pointer drag, pinch, wheel, keyboard; 48 px tap radius on the canvas; DOM marker buttons with leader lines; pauses when hidden; handles WebGL context loss | E2E |
+| `SceneArea.tsx`, `ObjectList.tsx` | Chooses 3D or list mode; Object list dialog (all objects or one cluster) | E2E, axe |
+
+Rendering: `frameloop="demand"` (a frame only when the camera or size changes), `"never"` when the page is hidden; `flat` colours with no tone mapping; no shadow maps; device pixel ratio capped at 1.5.
+`window.__w2wDebug` exposes read-only diagnostics for tests (events, orbit, fitted default view, stats, markers, anchors). It holds no learner data.
+

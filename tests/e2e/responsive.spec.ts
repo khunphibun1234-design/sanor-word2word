@@ -30,6 +30,8 @@ test('no sideways scrolling on any Phase 02 screen', async ({ page }) => {
   await noHorizontalOverflow(page);
   await page.getByRole('button', { name: 'Enter the canteen' }).click();
   await noHorizontalOverflow(page);
+  await page.getByTestId('tutorial').getByRole('button', { name: 'Skip' }).click();
+  await noHorizontalOverflow(page);
   await page.getByRole('button', { name: 'Pause and menu' }).click();
   await noHorizontalOverflow(page);
 });
@@ -53,7 +55,7 @@ test('a notice never covers the HUD or stage rail', async ({ page }) => {
 
 test('critical controls are on screen and at least 44×44', async ({ page }) => {
   await newLearner(page);
-  for (const name of ['Sound is on. Turn sound off', 'Accessibility settings', 'Pause and menu', 'Hide panel']) {
+  for (const name of ['Sound is on. Turn sound off', 'Accessibility settings', 'Pause and menu', 'Hide panel', 'Reset view', 'Object list']) {
     await inViewportAndTappable(page, name);
   }
   for (let n = 1; n <= 7; n++) await inViewportAndTappable(page, new RegExp(`^Stage ${n},`));

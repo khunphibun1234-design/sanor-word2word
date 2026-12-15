@@ -9,8 +9,8 @@
 | D3 | Pass-and-play mechanic "Speak, then the listener confirms" (gap analysis §5.3) | Yes |
 | D4 | Teacher dashboard MVP: same device + import of learner export files | Yes |
 | D5 | Web Speech en-GB audio as prototype, with an audio manifest for recorded MP3s | Yes |
-| D6 | Typographic logo + procedural 3D (no external artwork) for now | Default applied; not separately confirmed |
-| D7 | Real-time backend deferred to Phase 09 | Default applied; not separately confirmed |
+| D6 | Typographic logo + procedural 3D (no external artwork) for now | Yes (confirmed at Gate 02) |
+| D7 | Real-time backend deferred to Phase 09 | Yes (confirmed at Gate 02) |
 
 ## Implementation defaults (accepted at Gate 01, used from the phase noted)
 
@@ -32,3 +32,20 @@
 | "MAP 01" label hidden visually below 420 px width (still read by screen readers) | Keeps "School Canteen" fully readable on small phones. |
 | Headings receive focus on screen change but show no focus ring; all controls keep a visible ring | Screen-reader context without a confusing outline on non-interactive text. |
 | Font: Lexend (Latin) + Noto Sans Thai, self-hosted | Offline support; Lexend was designed for reading proficiency. |
+
+## Decisions made in Phase 03 (documented, low impact)
+
+| Decision | Reason |
+|---|---|
+| Canteen built from code (procedural low-poly), no model files yet; the manifest keeps an optional `glb` slot per object with an error-boundary fallback | No licensed assets were supplied; zero download for models; spec §7.3 fallback rule is already exercised by a test. |
+| Screen-space picking: a canvas tap selects the nearest object anchor within 48 px, not a ray hit on thin meshes | Generous touch targets for Grade 8 learners on small phones (spec §6.4, §8). |
+| Render on demand only; stop when the tab is hidden | Battery and heat on mid-range phones (spec §7.2). |
+| Lambert materials, no tone mapping, no shadow maps (blob shadows instead) | Cheapest lighting that keeps the flat brand colours exact. |
+| Front cross beams of the canteen roof removed | They hid the students' heads from the default view. |
+| Marker buttons show icons; the selected one also shows its English name tag | Names stay readable without covering the scene; every marker has an accessible name. |
+| Highest camera tilt limited to 48° from vertical | Keeps the menu board visible under the awning. |
+| Default camera distance grows on tall portrait stages (`defaultOrbitFor`); maximum zoom-out raised from 12 to 14 | Without it the drinks fridge and order tickets were off-screen on 393×852 and 412×915 phones. |
+| Mission panel keeps a reserved height; on short portrait phones the selected-object card is one line | Selecting an object must not resize the 3D stage (markers jumped and keyboard focus was lost). |
+| Selected object is "pinned" in the marker layout; sideways offsets are tried before clustering | Keeps the selected marker visible and focusable; fewer clusters on small screens. |
+| `?assetFail=<id>` query flag and `window.__w2wDebug` | Test hooks only: the flag can only make one object use its fallback box; the debug object is read-only and contains no learner data. Review again before the Phase 10 release. |
+
