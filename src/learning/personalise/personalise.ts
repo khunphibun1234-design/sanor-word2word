@@ -1,0 +1,82 @@
+/**
+ * Stage 5 Personalise (spec §3.4). The learner's choices become their private
+ * Customer mission card for round 1. The locked problem stays: the first choice
+ * is always noodle soup, which is sold out (spec §4.4). The learner chooses
+ * what they would like instead, their drink, spice preference and budget.
+ *
+ * Free text (card name, food note) is validated here and only ever rendered
+ * as React text (escaped). It never goes into evidence payloads.
+ */
+import { menuItem, type DrinkId, type MealId } from '../mission/transaction';
+
+export const BUDGETS = [40, 50, 60] as const;
+export type Budget = (typeof BUDGETS)[number];
+export const SPICE = ['no-spicy', 'spicy-ok'] as const;
+export type Spice = (typeof SPICE)[number];
+/** The locked first choice (spec §4.5) and the meals a learner may pick as their plan B. */
+export const FIRST_CHOICE: MealId = 'noodle-soup';
+export type BackupMealId = Exclude<MealId, 'noodle-soup'>;
+export const BACKUP_MEALS: readonly BackupMealId[] = ['chicken-rice', 'curry-rice'];
+
+export interface PersonalChoices {
+  cardName: string | null;
+  backupMealId: BackupMealId;
+  drinkId: DrinkId;
+  spice: Spice;
+  budget: Budget;
+  foodNote: string | null;
+}
+
+export const DEFAULT_CHOICES: PersonalChoices = { cardName: null, backupMealId: 'chicken-rice', drinkId: 'bottled-water', spice: 'no-spicy', budget: 50, foodNote: null };
+
+/** Letters (any script), spaces, hyphen and apostrophes. */
+const NAME_RE = /^[\p{L}\p{M}][\p{L}\p{M} '’-]{0,19}$/u;
+const NOTE_RE = /^[\p{L}\p{M}\p{N}][\p{L}\p{M}\p{N} ,.'’-]{0,39}$/u;
+
+export type TextError = 'TOO_LONG' | 'BAD_CHARACTERS';
+export function cleanText(raw: string, kind: 'name' | 'note'): { ok: true; value: string | null } | { ok: false; error: TextError } {
+  const v = raw.replace(/[\u0000-\u001F\u007F]/g, '').replace(/\s+/g, ' ').trim();
+  if (!v) return { ok: true, value: null };
+  const max = kind === 'name' ? 20 : 40;
+  if ([...v].length > max) return { ok: false, error: 'TOO_LONG' };
+  if (!(kind === 'name' ? NAME_RE : NOTE_RE).test(v)) return { ok: false, error: 'BAD_CHARACTERS' };
+  return { ok: true, value: v };
+}
+
+export type ChoiceError = 'BACKUP_IS_SPICY' | 'UNKNOWN_ITEM' | 'OVER_BUDGET';
+/** A plan the mission can actually satisfy: plan B available, matches the spice choice, meal + drink within budget. */
+export function checkChoices(c: PersonalChoices): ChoiceError[] {
+  const errors: ChoiceError[] = [];
+  const meal = menuItem(c.backupMealId);
+  const drink = menuItem(c.drinkId);
+  if (!meal || !drink || !BACKUP_MEALS.includes(c.backupMealId)) return ['UNKNOWN_ITEM'];
+  if (c.spice === 'no-spicy' && meal.spicy) errors.push('BACKUP_IS_SPICY');
+  if (meal.priceBaht + drink.priceBaht > c.budget) errors.push('OVER_BUDGET');
+  return errors;
+}
+
+/** The Customer's private mission card (spec §4.5). No prices and no stock status. */
+export interface CustomerCard {
+  source: 'personal' | 'default';
+  cardName: string | null;
+  budget: number;
+  noSpicy: boolean;
+  firstChoiceMealId: MealId;
+  backupMealId: MealId | null;
+  drinkId: DrinkId;
+  foodNote: string | null;
+}
+
+export function cardFromChoices(c: PersonalChoices): CustomerCard {
+  return { source: 'personal', cardName: c.cardName, budget: c.budget, noSpicy: c.spice === 'no-spicy', firstChoiceMealId: FIRST_CHOICE, backupMealId: c.backupMealId, drinkId: c.drinkId, foodNote: c.foodNote };
+}
+
+/** Spec §4.5 default Customer card, used for the partner's Customer round. Drink: bottled water (spec §4.4 default purchase). */
+export const DEFAULT_CUSTOMER_CARD: CustomerCard = { source: 'default', cardName: null, budget: 50, noSpicy: true, firstChoiceMealId: FIRST_CHOICE, backupMealId: null, drinkId: 'bottled-water', foodNote: null };
+
+/** Two personalised sentences for the card (spec §11 "personalised sentence"), built from the locked patterns. */
+export function personalSentences(c: PersonalChoices): string[] {
+  const meal = menuItem(c.backupMealId)!.name.toLowerCase();
+  const drink = menuItem(c.drinkId)!.name.toLowerCase();
+  return [`I’d like ${meal}, please.`, `Can I have ${drink}?`];
+}

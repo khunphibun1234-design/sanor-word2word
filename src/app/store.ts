@@ -14,6 +14,10 @@ import { encounterReady, exploredCount, predict, viewClue, type Prediction } fro
 import { exposedCount, noticeReady, openCard, recordAudio, recordExampleDwell, recordRetrieval, recordSentenceUse } from '../learning/vocabulary/exposure';
 import * as R from '../learning/retrieval/retrieval';
 import * as B from '../learning/build/builder';
+import * as M from '../learning/mission/mission';
+import { cardFromChoices, checkChoices, DEFAULT_CHOICES, DEFAULT_CUSTOMER_CARD, type PersonalChoices } from '../learning/personalise/personalise';
+import { turn as turnDef } from '../missions/map01-canteen/interaction';
+import { LocalPassAndPlayAdapter, type JoinError, type PairRoomService } from '../pair/pairRoom';
 import { word, type WordId } from '../missions/map01-canteen/content';
 import { XP } from '../rewards/xp';
 import { clearBackup, createInitialState, loadState, saveState, STATE_KEY, type KeyValueStore, type LoadResult } from '../storage/persist';
@@ -71,6 +75,20 @@ export interface AppStore {
   buildHint(): void;
   buildSubmit(value: string, responseTimeMs: number): void;
   buildNext(): void;
+  // Stage 5 Personalise
+  /** Change one personal choice. Text fields must already be cleaned with `cleanText`. */
+  setChoice<K extends keyof PersonalChoices>(field: K, value: PersonalChoices[K]): void;
+  generateMissionCard(): boolean;
+  confirmMissionCard(): void;
+  // Stage 6 Interact (local pass-and-play)
+  createPairRoom(): Promise<void>;
+  joinPairRoom(code: string): JoinError | null;
+  briefingNext(): void;
+  missionHint(): void;
+  missionSpoken(): void;
+  missionConfirm(value: string): void;
+  missionReveal(): void;
+  swapRoles(): void;
   /** Read-only access to the local evidence log (tests, teacher export later). */
   evidence: EvidenceRecorder;
 }
@@ -105,6 +123,8 @@ const browserStore = (): KeyValueStore | null => {
 };
 
 let noticeSeq = 0;
+/** Pair mode. Only the local pass-and-play adapter exists until real-time pairing is authorised (spec §8.1, D7). */
+const pairService: PairRoomService = new LocalPassAndPlayAdapter();
 
 export const createAppStore = (storage: KeyValueStore | null = browserStore()) =>
   create<AppStore>()((set, get) => {
@@ -468,7 +488,155 @@ export const createAppStore = (storage: KeyValueStore | null = browserStore()) =
         next = completeIfReady(next, 'build', B.buildReady(build), 'build_completed', { sentencesBuilt: B.correctlyBuiltCount(build), tasksDone: Object.values(build.records).filter((r) => r.closed).length }, XP.buildComplete);
         commit(next);
       },
+
+      setChoice(field, value) {
+        const data = get().data;
+        if (!data.learner) return;
+        const choices = { ...(data.personalise.choices ?? DEFAULT_CHOICES), [field]: value };
+        // Free text never goes into evidence: only whether it was given.
+        const code = field === 'cardName' || field === 'foodNote' ? { provided: value !== null } : { value: value as string | number };
+        record('profile_choice_changed', 'personalise', { field, ...code });
+        commit({ ...data, personalise: { choices, cardGeneratedAt: null } });
+      },
+
+      generateMissionCard() {
+        const data = get().data;
+        const choices = data.personalise.choices ?? DEFAULT_CHOICES;
+        if (!data.learner || checkChoices(choices).length > 0) return false;
+        const first = data.personalise.cardGeneratedAt === null && !data.cycle.completed.personalise;
+        record('mission_card_generated', 'personalise', { backupMealId: choices.backupMealId, drinkId: choices.drinkId, spice: choices.spice, budget: choices.budget, hasCardName: choices.cardName !== null, hasFoodNote: choices.foodNote !== null });
+        const rewards = first ? { ...data.rewards, xp: data.rewards.xp + XP.missionCard } : data.rewards;
+        commit({ ...data, rewards, personalise: { choices, cardGeneratedAt: new Date().toISOString() } });
+        return true;
+      },
+
+      confirmMissionCard() {
+        const data = get().data;
+        if (!data.personalise.cardGeneratedAt || !data.personalise.choices) return;
+        const c = data.personalise.choices;
+        commit(completeIfReady(data, 'personalise', true, 'personalise_completed', { backupMealId: c.backupMealId, drinkId: c.drinkId, spice: c.spice, budget: c.budget }, XP.personaliseComplete));
+      },
+
+      async createPairRoom() {
+        const data = get().data;
+        if (!data.learner || !data.cycle.completed.personalise || data.pair.room) return;
+        const room = await pairService.createRoom(data.learner.learnerId, new Date());
+        record('pair_room_created', 'interact', { mode: room.mode });
+        const now = get().data; // state may have changed while hashing
+        commit({ ...now, pair: { room, mission: null } });
+      },
+
+      joinPairRoom(code) {
+        const data = get().data;
+        const room = data.pair.room;
+        if (!room) return 'CLOSED';
+        const r = pairService.joinRoom(room, code, crypto.randomUUID(), new Date());
+        if (!r.ok) {
+          commit({ ...data, pair: { ...data.pair, room: r.room } });
+          return r.error;
+        }
+        const choices = data.personalise.choices ?? DEFAULT_CHOICES;
+        const mission = M.createMission(cardFromChoices(choices));
+        record('pair_joined', 'interact', { mode: r.room.mode });
+        record('role_assigned', 'interact', { round: 1, player: 'p1', role: 'customer' });
+        record('role_assigned', 'interact', { round: 1, player: 'p2', role: 'vendor' });
+        commit({ ...data, pair: { room: r.room, mission } });
+        return null;
+      },
+
+      briefingNext() {
+        const data = get().data;
+        const m = data.pair.mission;
+        if (!m) return;
+        const r = M.briefingNext(m);
+        if (r.ok) commit({ ...data, pair: { ...data.pair, mission: r.state } });
+      },
+
+      missionHint() {
+        const data = get().data;
+        const m = data.pair.mission;
+        if (!m) return;
+        const t = M.openTurn(m);
+        const r = M.requestHint(m);
+        if (!r.ok || !t) return;
+        record('hint_requested', 'interact', { activityId: t.turnId, round: M.currentRound(m).round, role: t.speaker, level: r.state.level });
+        commit({ ...data, pair: { ...data.pair, mission: r.state.mission } });
+      },
+
+      missionSpoken() {
+        const data = get().data;
+        const m = data.pair.mission;
+        if (!m) return;
+        const r = M.markSpoken(m, new Date().toISOString());
+        if (r.ok) commit({ ...data, pair: { ...data.pair, mission: r.state } });
+      },
+
+      missionConfirm(value) {
+        const data = get().data;
+        const m = data.pair.mission;
+        const t = m && M.openTurn(m);
+        if (!m || !t) return;
+        const at = new Date().toISOString();
+        const round = M.currentRound(m);
+        const r = M.confirm(m, value, at);
+        if (!r.ok) return;
+        const def = turnDef(t.turnId);
+        const n = r.state.record.attempts.length;
+        // Interaction evidence, not a speaking score (spec §9.2): who spoke, which function, help used, whether the listener understood.
+        record('speaking_turn_marked', 'interact', { round: round.round, turnId: t.turnId, fn: def.fn, speakerRole: t.speaker, speaker: M.playerFor(round, t.speaker), hintLevel: t.hintLevel, attempt: n, listenerCorrect: r.state.correct, revealed: false });
+        let next: AppState = { ...data, pair: { ...data.pair, mission: r.state.mission } };
+        next = addResponse(next, `M${round.round}-${t.turnId}-${t.seq}`, n, { value, correct: r.state.correct, hintLevel: t.hintLevel, responseTimeMs: 0, at });
+        if (r.state.correct) next = { ...next, rewards: { ...next.rewards, xp: next.rewards.xp + XP.speakingTurn } };
+        commit(afterTurn(next, m));
+      },
+
+      missionReveal() {
+        const data = get().data;
+        const m = data.pair.mission;
+        const t = m && M.openTurn(m);
+        if (!m || !t) return;
+        const round = M.currentRound(m);
+        const r = M.reveal(m, new Date().toISOString());
+        if (!r.ok) return;
+        record('speaking_turn_marked', 'interact', { round: round.round, turnId: t.turnId, fn: turnDef(t.turnId).fn, speakerRole: t.speaker, speaker: M.playerFor(round, t.speaker), hintLevel: t.hintLevel, attempt: t.attempts.length, listenerCorrect: false, revealed: true });
+        const next: AppState = { ...data, pair: { ...data.pair, mission: r.state.mission }, rewards: { ...data.rewards, xp: data.rewards.xp + XP.speakingTurnRevealed } };
+        commit(afterTurn(next, m));
+      },
+
+      swapRoles() {
+        const data = get().data;
+        const m = data.pair.mission;
+        if (!m) return;
+        const r = M.swapRoles(m, DEFAULT_CUSTOMER_CARD);
+        if (!r.ok) return;
+        record('roles_swapped', 'interact', { round: 2 });
+        record('role_assigned', 'interact', { round: 2, player: 'p2', role: 'customer' });
+        record('role_assigned', 'interact', { round: 2, player: 'p1', role: 'vendor' });
+        commit({ ...data, pair: { ...data.pair, mission: r.state } });
+      },
     };
+
+    // Declared after `return` but hoisted: evidence when a round ends, and Interact completion when both roles are done.
+    function afterTurn(next: AppState, before: M.MissionState): AppState {
+      const m = next.pair.mission;
+      if (!m) return next;
+      const r = M.currentRound(m);
+      const was = before.rounds[r.round - 1];
+      if (!r.result || was?.result) return next;
+      const failures = r.result.failures;
+      record('mission_result_submitted', 'interact', { round: r.round, ok: r.result.ok, mealId: r.selection.mealId, drinkId: r.selection.drinkId, total: r.result.total, payment: r.selection.payment, change: r.result.change, failure: failures[0] ?? null });
+      if (r.result.ok) {
+        record('role_completed', 'interact', { round: r.round, player: r.customer, role: 'customer' });
+        record('role_completed', 'interact', { round: r.round, player: M.other(r.customer), role: 'vendor' });
+      }
+      if (!m.completedAt) return next;
+      // The mission is over: close the room so its code can no longer be joined.
+      if (next.pair.room) next = { ...next, pair: { ...next.pair, room: pairService.closeRoom(next.pair.room) } };
+      const turns = m.rounds.flatMap((x) => x.turns);
+      const done = completeIfReady(next, 'interact', M.bothRolesDone(m), 'interact_completed', { rounds: m.rounds.length, turns: turns.length, revealedTurns: turns.filter((t) => t.revealed).length }, XP.interactComplete);
+      // Both roles completed: a star (spec §11), motivation only.
+      return done === next ? done : { ...done, rewards: { ...done.rewards, stars: Math.min(3, done.rewards.stars + 1) } };
+    }
 
     // Declared after `return` but hoisted: one ActivityResponse per committed attempt (spec §13).
     function addResponse(data: AppState, activityId: string, attemptNumber: number, a: { value: string; correct: boolean; hintLevel: number; responseTimeMs: number; at: string }): AppState {

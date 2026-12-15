@@ -10,11 +10,11 @@ This repository contains the **Map 01: School Canteen — Lunch Mission** vertic
 
 The authoritative specification is [`CLAUDE_MASTER_BUILD_PROMPT_SANOR_WORD2WORLD.md`](CLAUDE_MASTER_BUILD_PROMPT_SANOR_WORD2WORLD.md).
 
-## Current status: Phase 05 (Retrieve and Build)
+## Current status: Phase 06 (Personalise and local Pair Mission)
 
 | Works now | Not built yet |
 |---|---|
-| Splash, learner card (pseudonymous ID), mission briefing, in-game shell, 7-stage WORD–LINK–LIFE rail with locks, accessibility settings, offline install, safe reset. Explorable 3D canteen with Object list and no-WebGL list mode. **Stage 1 Encounter** (clue cards, meaning predictions) and **Stage 2 Notice** (ten word cards with Thai meaning, syllables, example, en-GB audio with slow replay and transcripts). **Stage 3 Retrieve** (15 practice items in six types, answer before feedback, hints and retries recorded) and **Stage 4 Build** (word order, missing word and pattern choice with the six core patterns). Local evidence log for every learning event. | Stages 5–7 (Phases 06–07), speaking evidence, report and teacher dashboard (Phase 08), recorded audio files |
+| Splash, learner card (pseudonymous ID), mission briefing, in-game shell, 7-stage WORD–LINK–LIFE rail with locks, accessibility settings, offline install, safe reset. Explorable 3D canteen with Object list and no-WebGL list mode. **Stage 1 Encounter** (clue cards, meaning predictions) and **Stage 2 Notice** (ten word cards with Thai meaning, syllables, example, en-GB audio with slow replay and transcripts). **Stage 3 Retrieve** (15 practice items in six types, answer before feedback, hints and retries recorded) and **Stage 4 Build** (word order, missing word and pattern choice with the six core patterns). **Stage 5 Personalise** (the learner's own private Customer card) and **Stage 6 Interact**: local pass-and-play Lunch Mission on one device with a private pair code, hide-and-handoff, private Customer and Vendor cards, the sold-out problem, spice check, total, payment and change, four hint levels, and a role swap. Local evidence log for every learning event. | Stage 7 Transfer (Phase 07), report and teacher dashboard (Phase 08), two-device real-time pairing (Phase 09, needs an authorised backend), recorded audio files, Support/Core/Challenge levels |
 
 Screens whose content belongs to a later phase show a labelled "Not built yet · Phase NN" panel. They do not pretend to work.
 See [`docs/DELIVERABLES.md`](docs/DELIVERABLES.md) for the status of every deliverable.
@@ -45,14 +45,15 @@ src/
   app/            boot + screen state machine (screens.ts), store wiring (store.ts), App.tsx
   components/     HUD, StageRail, MissionSheet, Dialog, menus, error boundaries, icons
   design-system/  tokens.css (brand palette, type, spacing, motion), global.css
-  learning/       WORD–LINK–LIFE machine, Encounter and Notice rules (pure TypeScript)
+  learning/       WORD–LINK–LIFE machine; Encounter, Notice, Retrieve, Build, Personalise and mission rules (pure TypeScript)
+  pair/           PairRoomService interface, local pass-and-play adapter, real-time stub
   data/           brand/naming lock, Zod schemas for stored state
-  missions/       map01-canteen/content.ts: the locked words, patterns, menu and budget
+  missions/       map01-canteen: locked words, patterns, menu and budget; practice set; mission turn protocol
   evidence/       event contract (spec §14) and the local evidence log
   audio/          recorded clip → en-GB speech → transcript fallback
   rewards/        XP values (motivation only)
   storage/        versioned local persistence, migrations, safe reset
-  screens/        Splash, Welcome, Briefing, GameShell, placeholders, reset screen
+  screens/        Splash, Welcome, Briefing, GameShell, practice/ (Retrieve, Build), interact/ (Personalise, Pair Mission), placeholders, reset screen
   game3d/         3D canteen: manifest, camera maths, marker layout, scene events (pure),
                   entities + scene (Three.js / React Three Fiber, lazy-loaded), object list
 tests/
@@ -69,3 +70,6 @@ Only an optional nickname (max 30 characters, kept on this device) and a languag
 The learner gets a random pseudonymous ID. Nothing is sent to any server. "Erase my data on this device" is in the pause menu.
 Learning events (spec §14) are stored only on this device. Their payloads hold ids, codes, numbers and true/false values only: no name, no free text, no audio (enforced by the event schema and tested).
 Typed practice answers are kept only as a single normalised English word, or `other`.
+The optional card name and food note (Personalise) stay in local state only; events record only whether they were given.
+Pairing is a private 6-character code between two people at the same device: no matchmaking, no public profiles, no chat, no location. The secret room token is never stored (only its hash).
+Every stored field, its purpose, retention and deletion: [`docs/PRIVACY-DATA-INVENTORY.md`](docs/PRIVACY-DATA-INVENTORY.md).

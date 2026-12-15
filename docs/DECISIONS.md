@@ -88,3 +88,28 @@ Approved: vocabulary flow; W07 *order* stays (card teaches the verb, scene refer
 | Build "correctly built" = correct before the model was shown (hints allowed, recorded separately) | Spec §5 "record hints separately from correctness". |
 | Fewer than 3 built at the end → model-only tasks come back once more | No dead end; the ≥ 3 rule still holds. |
 | Typed recall needs the exact spelling (case, spaces and a final full stop ignored) | Form retrieval is the point of the item; feedback says to check spelling. |
+
+## Gate 05 (2026-12-15)
+
+Approved by "เริ่ม Phase 06": Retrieve and Build; item mix 2/2/2/1/1/2 + 5 revisits; exact spelling for typed recall; Build passes with ≥ 3 sentences built before the model; merge to main; start Phase 06.
+
+## Decisions made in Phase 06 (documented; the first four are asked at Gate 06)
+
+| Decision | Reason |
+|---|---|
+| **Round 1 uses the learner's own Customer card** (Personalise); **round 2 uses the spec §4.5 default card** (50 baht, no spicy food, noodle soup first, bottled water) for the partner | The partner did not make a card on this device. The default card keeps the locked §4.5 task as the shared baseline. |
+| **The first choice is locked to noodle soup** (sold out today) on every card | Spec: the sold-out problem must happen. The learner personalises the plan-B meal, drink, spice, budget, card name and a note. |
+| **Default drink = bottled water** for the §4.5 card | §4.5 gives a budget and constraints but no drink; water keeps the total at 30 and the change at 20 (scenario 6). |
+| **"Show the answer" after 3 wrong listener picks** | No dead end. The turn is recorded as `revealed`, not as a correct confirmation, and earns 1 XP instead of 3. |
+| 13-turn protocol T01–T13 covering the ten §4.7 functions; Customer speaks 7 turns, Vendor 6 | Each function happens at least once; availability, spice and change each need an answer from the other role. |
+| Speak, then the listener confirms (D3): the speaker taps "I said it"; the listener picks what they heard from 3 options; totals and change options come from menu data | Evidence of an exchange without speech recognition. **It is not a speaking score** (spec §10.4); the screen says so. |
+| Hint ladder per turn: L0 goal (+ Thai) → L1 key words → L2 sentence frame → L3 audio model | Spec §5. The L3 model uses **neutral examples** (other food, other numbers), never facts from either private card, so a hint cannot leak the information gap. |
+| If the Vendor says the chosen meal is spicy and the card says "no spicy", the mission goes back to T05 to choose again; "available" at T04 skips the alternative turns | Real consequence for the spice check; no invalid order can finish. |
+| The transaction is checked by `validateTransaction` from menu data at the end of each round (available, not spicy if needed, one drink, ≤ budget, payment ≥ total, correct change) | Spec §4.5 rules; failure codes are recorded in `mission_result_submitted`. |
+| Interact completes only when **both players have done both roles** (2 rounds + swap) | Spec: both roles and a role swap before success (scenario 5). +1 star (motivation only). |
+| Private cards live in component state only: unmounted when hidden, auto-hidden when the app goes to the background, no history entries; a "look away" step before any card or peek | Spec §8.2 hide-and-handoff. |
+| Pair code: 6 characters from `ABCDEFGHJKMNPQRSTUVWXYZ23456789`, 128-bit token with only its SHA-256 hash stored, 2-hour expiry, 5 wrong codes → 30 s lock, room closed when the mission ends | Gate 01 code alphabet; spec §8.3 security rules applied locally. |
+| `PairRoomService` interface with `LocalPassAndPlayAdapter`; `RealtimePairAdapter` is a stub that refuses (`NOT_CONFIGURED`) | No cloud backend without separate authorisation (D7: Phase 09). |
+| Free text (card name ≤ 20 letters, note ≤ 40 characters) is validated, rendered as text and kept only in local state; events record only whether it was given | Spec §17; no personal free text in evidence. "Make my card" stays disabled while a text field has an error. |
+| XP: mission card 10 (first time), Personalise 20, speaking turn 3 (1 if revealed), Interact 30 | Same scale as earlier stages; motivation only. |
+| Support / Core / Challenge differentiation (spec §8.5) **not implemented** in this phase | Not in PROMPT 06's list; proposed for Phase 07 or later (asked at Gate 06). |

@@ -13,4 +13,11 @@ export const XP = {
   practiceReduced: 5,
   retrieveComplete: 20,
   buildComplete: 20,
+  /** Personal mission card with personalised sentences. */
+  missionCard: 10,
+  personaliseComplete: 20,
+  /** Each speaking turn the listener confirmed; a turn closed by showing the answer still earns a little. */
+  speakingTurn: 3,
+  speakingTurnRevealed: 1,
+  interactComplete: 30,
 } as const;

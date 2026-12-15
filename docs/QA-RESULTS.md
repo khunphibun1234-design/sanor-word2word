@@ -2,6 +2,60 @@
 
 Every row records what was actually run. "Emulated" means Chromium with a phone-sized viewport, touch and a mobile user agent. **It is not a real device.**
 
+## Phase 06 (build 0.6.0, content map01-c0.2 + mission turns, 2026-12-15)
+
+Environment: as Phase 05. Headless Chromium has no speech voices: E2E uses the fake en-GB speech engine. **No real voice was heard and no real pair of learners has played the mission.** All "phones" are emulated.
+
+| Check | Command | Result |
+|---|---|---|
+| Type check (strict) | `npm run typecheck` | Pass, 0 errors |
+| Unit + integration | `npm test` | **178 passed, 0 failed** (22 files; 42 new in `mission`, `missionFlow`, `pairRoom`, `personalise`) |
+| Production build | `npm run build` | Pass. App shell JS 140.0 KB gzip (+11.8 KB for Personalise, Interact, mission rules); 3D chunk unchanged 249.1 KB gzip; CSS 7.8 KB gzip; precache 21 entries / 1,584 KB |
+| End-to-end | `npm run verify` | **330 passed, 0 failed, 30 skipped** (6 viewports). New `interact.spec.ts`: 7 tests × 6 viewports = 42/42; repeated 3× on all viewports: **126/126** |
+| axe-core WCAG 2.1 A/AA | Personalise, card preview, pair intro, pair code, join with error, handoff (card hidden), Customer card, Vendor card, board (speak), board with all hints, listen step, round done, mission complete (all 6 viewports) | 0 violations |
+| Manual visual review | 320×568, 375×667, 667×375, 1280×800; full walk-through Retrieve → Build → Personalise → pairing → 2 rounds → complete (scratch script) | Issues found and fixed (below) |
+
+Skipped tests (30): unchanged from Phase 05 (tests that run by design on fewer viewports). The new Phase 06 tests run on all six.
+
+### What the Phase 06 tests prove
+
+| Rule (PROMPT 06 / spec) | Test |
+|---|---|
+| Menu, prices, stock, budget and constraints come from locked data; totals and change are computed, never typed | Unit `mission.test.ts` (transaction rules: every failure code) |
+| Different private payloads: Customer has budget, needs, first choice, plan B, drink, steps and **no prices or stock**; Vendor has the menu and **nothing about the customer** | Unit (key lists); E2E (Customer card shows no prices/stock) |
+| Hints never leak private facts: no L1–L3 text or L3 model contains a card's first choice, budget, total or change | Unit (all 13 turns); E2E (spoken model has no "noodle") |
+| Hide-and-handoff: card hidden by default; unmounted after "hide"; hidden when the app goes to the background; peek needs a look-away step and shows only the speaker's own card; no history entry is pushed | E2E `interact.spec.ts` |
+| No complete script by default: the speaker sees the goal; key words, frame and model appear only on request (L1 → L2 → L3) and are recorded | Unit; E2E (each level, `hint_requested` 1, 2, 3) |
+| Sold-out problem, alternative, spice check (spicy curry with a "no spicy" card goes back to choosing), drink, total, payment, change | Unit (reducer incl. branches); E2E scenarios 4 and 6 |
+| Both roles + swap before success: one valid round does not complete Interact; swap only after a valid round, once | Unit `mission.test.ts`, `missionFlow.test.ts`; E2E scenario 5 |
+| §20.3 scenario 6: Vendor total 30, change 20 | Unit; E2E |
+| §20.3 scenario 7: offline reload resumes the same turn with cards hidden | E2E (service worker, `setOffline`) |
+| 3 wrong listener picks → "Show the answer"; recorded as `revealed`, not as correct | Unit; E2E |
+| Pair code: alphabet without 0/O/1/I/L; only the token hash stored; wrong code refused; 5 wrong → 30 s lock; expiry; room closed after the mission | Unit `pairRoom.test.ts`, `missionFlow.test.ts`; E2E |
+| `PairRoomService` interface: local adapter works; real-time adapter refuses (`NOT_CONFIGURED`) | Unit |
+| Privacy: card name, note, code, token and hash never in events; free text validated and rendered as text (`<b>` is not markup) | Unit; E2E |
+| Keyboard: speak, choose and confirm a turn with Enter / Space | E2E (all viewports) |
+| v3 data from Phase 05 loads (migration v3 → v4) | Unit `missionFlow.test.ts` |
+
+### Defects found and fixed during Phase 06
+
+| # | Defect | How found | Fix |
+|---|---|---|---|
+| 1 | Spicy branch: the meal was cleared before the next turn was chosen, so the total options were wrong and the correct total was refused | Unit test | Choose the next turn first, then clear the meal |
+| 2 | An invalid card name showed an error but "Make my card" stayed enabled (the card was then made without the name) | New E2E test | Button disabled while a text field has an error |
+| 3 | On 320 px the listener's "That’s what I heard" button was cut off | Screenshot review | Primary action labels may wrap on narrow screens |
+| 4 | The pair room stayed "paired" after the mission ended | Data inventory review | Room closed when Interact completes (tested) |
+| 5 | Nested fieldsets on the Personalise screen | Code review | One fieldset per choice group with a visible legend |
+
+### Known open items (Phase 06)
+
+- **Not tested with real learners or real devices.** Pass-and-play timing, whether partners really look away, and noise in a real canteen are unknown.
+- **No real speech was heard.** The listener confirmation is evidence of an exchange, **not a speaking score**.
+- Support / Core / Challenge differentiation (spec §8.5) is not implemented.
+- Two-device real-time pairing is a refusing stub (needs an authorised backend, Phase 09).
+- Landscape phones (667×375): the board scrolls inside a short area. Usable, not comfortable.
+- The Thai goal lines for the 13 turns need the native-speaker check.
+
 ## Phase 05 (build 0.5.0, content map01-c0.2, 2026-12-15)
 
 Environment: as Phase 04. Headless Chromium has no speech voices: E2E uses the fake en-GB speech engine, and one test removes speech completely. **No real voice was heard in testing.**

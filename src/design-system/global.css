@@ -1908,6 +1908,11 @@ dialog.sheet-dialog::backdrop {
     padding: 0 var(--s2);
     min-width: 0;
   }
+  .answer > .answer-actions .btn-primary {
+    white-space: normal;
+    line-height: 1.15;
+    text-align: center;
+  }
   .answer > .answer-actions > span:empty {
     display: none;
   }
@@ -1919,4 +1924,177 @@ dialog.sheet-dialog::backdrop {
   .hint-count {
     display: none;
   }
+}
+
+/* ---------- Phase 06: Personalise and Interact ---------- */
+.field {
+  display: grid;
+  gap: var(--s1);
+}
+.field > label,
+.opts-legend {
+  font-weight: 700;
+  font-size: var(--fs-md);
+  margin-bottom: var(--s1);
+}
+.opts-legend {
+  float: none;
+  grid-column: 1 / -1;
+}
+.field input[type='text'] {
+  min-height: 48px;
+  padding: 0 var(--s3);
+  border: 2px solid var(--control-line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+}
+.field p {
+  margin: 0;
+}
+.field-error {
+  color: var(--red-ink);
+  font-weight: 650;
+  margin: 0;
+}
+.field-error p {
+  margin: 0;
+}
+.first-choice {
+  margin: 0;
+  padding: var(--s2) var(--s3);
+  border-radius: var(--radius);
+  background: var(--mint);
+}
+.card-preview {
+  display: grid;
+  gap: var(--s2);
+}
+.card-preview h2 {
+  font-size: var(--fs-lg);
+  margin: 0;
+}
+.card-preview > p {
+  margin: 0;
+}
+.personal-sentences ul {
+  margin: 0;
+  padding-left: var(--s5);
+  font-weight: 650;
+}
+.role-card {
+  display: grid;
+  gap: var(--s2);
+  padding: var(--s3) var(--s4);
+  border-radius: var(--radius);
+  border: 2px solid var(--emerald);
+  background: var(--surface);
+}
+.role-vendor {
+  border-color: var(--gold-ink);
+}
+.role-card .eyebrow {
+  margin: 0;
+}
+.role-facts {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: var(--s1);
+}
+.role-steps summary {
+  min-height: var(--tap);
+  display: flex;
+  align-items: center;
+  font-weight: 700;
+  cursor: pointer;
+}
+.role-steps ol {
+  margin: 0;
+  padding-left: var(--s5);
+}
+.menu-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--fs-sm);
+}
+.menu-table th,
+.menu-table td {
+  padding: var(--s1) var(--s2);
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+.menu-table thead th {
+  font-size: var(--fs-xs);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--ink-soft);
+}
+.menu-table tbody th {
+  font-weight: 650;
+}
+.sold-out {
+  color: var(--red-ink);
+}
+.tag-spicy {
+  color: var(--red-ink);
+  font-weight: 650;
+  font-size: var(--fs-xs);
+}
+.pair-code {
+  margin: 0;
+  padding: var(--s3);
+  border-radius: var(--radius);
+  background: var(--surface);
+  border: 2px dashed var(--emerald);
+  text-align: center;
+  font-size: clamp(2rem, 10vw, 3rem);
+  font-weight: 800;
+  letter-spacing: 0.18em;
+  font-variant-numeric: tabular-nums;
+}
+.handoff {
+  margin: 0;
+  padding: var(--s3);
+  border-radius: var(--radius);
+  background: #fff3d6;
+  border: 1px solid var(--gold);
+}
+.roles-line {
+  margin: 0;
+  color: var(--ink-soft);
+}
+.fn-dots {
+  display: flex;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.fn-dots li {
+  flex: 1;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--line);
+}
+.fn-dots li[data-on='true'] {
+  background: var(--emerald);
+}
+.goal {
+  margin: 0;
+  padding: var(--s3);
+  border-radius: var(--radius);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  font-size: var(--fs-md);
+  font-weight: 650;
+  display: grid;
+  gap: 2px;
+}
+.peek-row {
+  display: flex;
+  justify-content: flex-start;
 }

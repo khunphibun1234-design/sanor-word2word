@@ -1,4 +1,4 @@
-# Architecture (as implemented at Phase 05)
+# Architecture (as implemented at Phase 06)
 
 Status words: **implemented** = code exists and is tested; **specified** = designed in `PHASE-01-GAP-ANALYSIS.md`, not built.
 
@@ -12,13 +12,15 @@ Status words: **implemented** = code exists and is tested; **specified** = desig
 | Application: Learning Cycle Controller | Implemented (order + locks); completion rules for Encounter and Notice; later stages in Phases 05–07 | `learning/cycle/wordLinkLife.ts`, `learning/encounter/`, `learning/vocabulary/`, `app/store.ts` |
 | Application: screen/boot machines | Implemented | `app/screens.ts`, `app/store.ts` |
 | Domain: content lock, vocabulary exposure | Implemented | `missions/map01-canteen/content.ts`, `learning/vocabulary/exposure.ts` |
-| Domain: sentence tasks, mission rules, assessment, review | Specified | — |
+| Domain: sentence tasks, mission rules | Implemented (Phases 05–06) | `learning/build/`, `learning/mission/`, `learning/personalise/`, `missions/map01-canteen/interaction.ts` |
+| Domain: pair rooms | Implemented locally behind an interface; real-time adapter is a refusing stub | `pair/pairRoom.ts` |
+| Domain: assessment, review | Specified (Phases 07–08) | — |
 | Evidence: event contract + local log | Implemented | `evidence/eventContract.ts`, `evidence/recorder.ts` |
 | Audio: recorded clip → en-GB speech → transcript | Implemented (no recordings yet) | `audio/audio.ts`, `audio/useAudio.ts` |
 | Infrastructure: local storage | Implemented (versioned, migrations, safe reset) | `storage/persist.ts` |
 | Infrastructure: offline shell | Implemented (Workbox precache via vite-plugin-pwa) | `vite.config.ts` |
 
-**Rule:** `learning/`, `missions/`, `evidence/`, `rewards/`, `audio/audio.ts`, `data/`, `storage/`, `app/screens.ts` and `game3d/{assets,camera,interactions}/` import neither React nor Three.js. They are pure and unit-tested.
+**Rule:** `learning/`, `missions/`, `pair/`, `evidence/`, `rewards/`, `audio/audio.ts`, `data/`, `storage/`, `app/screens.ts` and `game3d/{assets,camera,interactions}/` import neither React nor Three.js. They are pure and unit-tested.
 The Zustand store (`app/store.ts`) only wires pure functions together and persists after each change.
 
 ## State machines implemented
@@ -45,10 +47,11 @@ There is no URL router. On load and on `hashchange`, only `#teacher` is honoured
 
 ## Stored data
 
-Key `sanor-word2world:state`, `schemaVersion` (now 3), validated with Zod on every load:
+Key `sanor-word2world:state`, `schemaVersion` (now 4), validated with Zod on every load:
 `learner` (LearnerProfile), `session` (LearningSession), `briefingAcknowledged`, `cycle`, `rewards` (XP/stars/badges, motivation only), `settings`.
 Schema v2 (Phase 04) adds `encounter.clues` (per word: viewedAt, prediction, predictedAt) and `vocabulary` (spec §13 VocabularyProgress per word, created only when a card is opened). `MIGRATIONS[1]` upgrades v1 data from Phases 02–03 without inventing progress.
 Schema v3 (Phase 05) adds `retrieve` (the stored set, per-item records with every attempt), `build` (queue, per-task records, word-bank order), `responses` (spec §13 ActivityResponse, max 600) and three mastery dimensions on VocabularyProgress. `MIGRATIONS[2]` sets them empty/false.
+Schema v4 (Phase 06) adds `personalise` (choices, `cardGeneratedAt`) and `pair` (`room`: ids, visible code, token **hash**, status, expiry, wrong-code lock; `mission`: rounds with card, turn records, selection, result; `rolesDone`). `MIGRATIONS[3]` sets them empty. Field-by-field purpose and retention: `docs/PRIVACY-DATA-INVENTORY.md`.
 Evidence events live under a separate key, `sanor-word2world:events` (max 3,000, oldest dropped), so a large log never blocks saving progress. "Erase my data" clears both keys.
 
 ## Dependencies (and why)
@@ -105,3 +108,15 @@ A stage is completed only through `completeIfReady` in the store, which records 
 - `learning/build/builder.ts`: pure reducer. Queue of task keys (`B03.1`, `B03.2` for a second pass), hint ladder 1–3, `diagnose` names the problem, `nextTask` re-queues model-only tasks when fewer than 3 were built.
 - Store actions record evidence first, then commit state: `retrievalAnswer` also writes an ActivityResponse, updates VocabularyProgress (`firstRetrievalCorrect`, `latestRetrievalCorrect`, `retrievalAttempts`, one mastery dimension) and XP; `retrievalNext` / `buildNext` complete the stage through `completeIfReady`.
 - UI: `screens/practice/RetrievalScreen.tsx`, `SentenceBuilder.tsx`, `ChoiceGroup.tsx` (native radio inputs styled as tiles), `components/BlankSentence.tsx`. The mission panel is compact on these screens.
+
+## Personalise and Interact (Phase 06)
+
+- `learning/mission/transaction.ts`: the menu as data, `total`, `change`, and `validateTransaction(needs, transaction)` → `{ ok, total, change, failures[] }` (NO_MEAL, MEAL_SOLD_OUT, MEAL_SPICY, NO_DRINK, OVER_BUDGET, PAYMENT_SHORT, CHANGE_WRONG, …). No total or change is ever stored as text.
+- `learning/personalise/personalise.ts`: choices, `checkChoices` (spicy plan B with "no spicy", over budget), `cleanText` for the optional name and note, `cardFromChoices`, `DEFAULT_CUSTOMER_CARD` (§4.5).
+- `learning/mission/payloads.ts`: the **only** two views of private information. `customerPayload(card)` (budget, needs, first choice, plan B, drink, steps; no prices or stock) and `vendorPayload()` (menu with prices and stock; nothing about the customer). Tested by key list.
+- `missions/map01-canteen/interaction.ts`: Zod-validated turn protocol T01–T13 (function, speaker role, goal + Thai, key words, frame, neutral example, confirmation kind, listener options).
+- `learning/mission/mission.ts`: pure reducer. `createMission` → `briefingNext` (customer → vendor → done) → per turn `requestHint` (≤ 3) → `markSpoken` → `confirm(value)` (wrong → back to the speaker; correct → apply to the selection and choose the next turn, with the T04 and T07 branches) or `reveal` after 3 misses → at T13 `validateTransaction` → `swapRoles` (only after a valid round, once). `bothRolesDone` decides completion. Listener options for totals and change are computed from the menu.
+- `pair/pairRoom.ts`: `PairRoomService { mode, available(), createRoom(), joinRoom(room, code), closeRoom(room) }`. `LocalPassAndPlayAdapter` makes the code (rejection-sampled, 31-character alphabet), a 128-bit token kept only as a SHA-256 hash, 2 h expiry, 5 wrong codes → 30 s lock. `RealtimePairAdapter` refuses with `NOT_CONFIGURED`. The store holds one module-level service instance; swapping the adapter changes no screen.
+- Store actions: `setChoice`, `generateMissionCard`, `confirmMissionCard`, `createPairRoom`, `joinPairRoom`, `briefingNext`, `missionHint`, `missionSpoken`, `missionConfirm`, `missionReveal`, `swapRoles`. Each records its event first; `afterTurn` records the round result and role completion, closes the room and completes Interact through `completeIfReady` when both players have done both roles.
+- UI: `screens/interact/PersonaliseScreen.tsx`, `InteractScreen.tsx` (pair intro → code → join → briefing with hide-and-handoff → board speak/listen → round done → swap → complete), `RoleCards.tsx`. Whether a card is visible is **component state only**: never stored, unmounted when hidden, hidden on `visibilitychange`, and no history entries are pushed.
+

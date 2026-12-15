@@ -82,9 +82,9 @@ export function SentenceBuilder({ onNext }: { onNext(): void }) {
           <p data-testid="built-count">
             You built <strong>{B.correctlyBuiltCount(st)}</strong> of {CORE.length} sentences yourself.
           </p>
-          <p className="muted small">Next you will make your own lunch plan and talk with a partner (Personalise and Interact arrive in Phase 06).</p>
+          <p className="muted small">Next, make your own lunch plan. Then talk with a partner.</p>
           <button type="button" className="btn btn-primary btn-block" onClick={onNext} data-testid="go-next-stage">
-            Back to the canteen
+            Make my mission card <span aria-hidden="true">→</span>
           </button>
         </section>
       )}

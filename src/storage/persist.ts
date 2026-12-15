@@ -24,6 +24,8 @@ export const MIGRATIONS: Record<number, Migration> = {
     const vocabulary = Object.fromEntries(Object.entries(vocab).map(([k, v]) => [k, { meaningRecognised: false, audioRecognised: false, formRetrieved: false, ...v }]));
     return { ...s, schemaVersion: 3, vocabulary, retrieve: null, build: null, responses: [] };
   },
+  // v3 (Phase 05) → v4 (Phase 06): no personal card or pair room existed yet.
+  3: (s) => ({ ...s, schemaVersion: 4, personalise: { choices: null, cardGeneratedAt: null }, pair: { room: null, mission: null } }),
 };
 
 export interface KeyValueStore {
@@ -48,6 +50,8 @@ export function createInitialState(): AppState {
     retrieve: null,
     build: null,
     responses: [],
+    personalise: { choices: null, cardGeneratedAt: null },
+    pair: { room: null, mission: null },
   };
 }
 

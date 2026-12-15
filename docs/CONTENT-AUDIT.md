@@ -53,6 +53,28 @@ The default valid purchase (25 + 5 = 30 ฿, change 20 ฿) is **not** stored an
 | Feedback text | Names the problem without blame ("Not yet. Good try. The words are right, but the order is not."). Never says "wrong" or "mastered". |
 | Retrieve word→object options | Use the Encounter clue lines and icons, never object labels (labels such as "Rice tray" contain the target word). |
 
+## 4c. Text written for Phase 06 (mission turns, `interaction.ts`; cards, `payloads.ts`)
+
+| Turn | Fn (§4.7) | Speaker | Goal (EN / TH) | Frame | L3 model (neutral) | Check |
+|---|---|---|---|---|---|---|
+| T01 | 1 greet | Customer | Greet the vendor. / ทักทายแม่ค้า/พ่อค้า | Hello! | Hello! Good afternoon. | ✓ A1 |
+| T02 | 2 ask what they want | Vendor | Greet the customer and ask what they want. / ทักทายและถามว่าลูกค้าต้องการอะไร | What would you like? | Hello! What would you like? | ✓ A1–A2 (*would like*) |
+| T03 | 3 request | Customer | Ask for your first-choice meal. / ขออาหารที่อยากกินเป็นอันดับแรก | Do you have ___? | Do you have rice? | ✓ P05 core pattern |
+| T04 | 4 sold out | Vendor | Check your card. Tell the customer if you have it. / ดูการ์ด แล้วบอกลูกค้าว่ามีหรือไม่มี | Sorry, ___ is sold out. | Sorry, the rice is sold out. | ✓ singular slot (*noodle soup*), see §2 P09 |
+| T05 | 5 alternative | Vendor | Suggest a meal you have today. / แนะนำอาหารที่มีวันนี้ | Would you like ___ instead? | Would you like fish instead? | ✓ A2 (*instead*) |
+| T06 | 6 detail | Customer | Check if this meal is spicy. / ถามว่าอาหารนี้เผ็ดไหม | Is it spicy? | Is it spicy? | ✓ P06; fixed sentence, so the model equals the frame (it carries no private fact) |
+| T07 | 6 detail | Vendor | Check your card. Answer the spice question. / ดูการ์ด แล้วตอบว่าเผ็ดหรือไม่ | Yes, it is. / No, it isn’t. | No, it isn’t spicy. | ✓ short answers |
+| T08 | 7 drink | Customer | Order your drink. / สั่งเครื่องดื่ม | Can I have ___? | Can I have milk, please? | ✓ P02; *milk* is not on the menu on purpose |
+| T09 | 8 total | Customer | Ask the total price. / ถามราคารวม | How much is it? | How much is it? | ✓ P04 |
+| T10 | 8 total | Vendor | Add the prices on your card. Tell the total. / บวกราคาจากการ์ด แล้วบอกราคารวม | It’s ___ baht. | It’s 15 baht. | ✓ 15 is never a real total in this mission |
+| T11 | 9 pay | Customer | Pay with the money on your card. / จ่ายเงินตามที่มีในการ์ด | Here you are. ___ baht. | Here you are. 100 baht. | ✓ 100 is not a card budget |
+| T12 | 9 change | Vendor | Work out the change. Give it to the customer. / คิดเงินทอน แล้วทอนให้ลูกค้า | Here is your change. ___ baht. | Here is your change. 5 baht. | ✓ W09 example form |
+| T13 | 10 close | Customer | Thank the vendor and say goodbye. / ขอบคุณและบอกลา | Thank you. Goodbye! | Thank you. Goodbye! | ✓ A1 |
+
+Other Phase 06 text: Customer card lines ("You have 50 baht.", "You do not want spicy food.", "If you cannot have it: …", 8 steps such as "Ask how much it is."), Vendor card (menu table with prices and *Available / Sold out*, "Total = meal price + drink price."), handoff lines ("Give the phone to Player 2 (partner). Only the Vendor looks at the next screen."), listener prompts ("Vendor: what did the customer say?"), and feedback ("Not quite. Good try. … please say it again."). All A1–A2; the Customer card contains no prices or stock (tested).
+Personal sentences on the card preview are built from data: "I’d like {meal}, please." and "Can I have {drink}?" (P01, P02).
+**The Thai goals need the same native-speaker check** as the Phase 04–05 Thai (open item 1). "แม่ค้า/พ่อค้า" is used to avoid choosing a gender for the vendor.
+
 ## 5. Audio
 
 No recorded audio exists yet. The app uses the device's speech engine and asks for an **en-GB** voice. If the device has no British voice, it uses another English voice **and says so on screen** ("this device has no British voice; using en-US"), and the evidence log records the real voice language. Every clip has a visible transcript. Recorded British English MP3s can be added in `RECORDED_AUDIO` (`src/audio/audio.ts`) without code changes elsewhere (decision D5).

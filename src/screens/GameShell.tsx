@@ -23,6 +23,9 @@ import { NoticeScreen } from './notice/NoticeScreen';
 import { RetrievalScreen } from './practice/RetrievalScreen';
 import { SentenceBuilder } from './practice/SentenceBuilder';
 import * as B from '../learning/build/builder';
+import * as M from '../learning/mission/mission';
+import { PersonaliseScreen } from './interact/PersonaliseScreen';
+import { InteractScreen } from './interact/InteractScreen';
 import { PhasePlaceholder } from './PhasePlaceholder';
 
 interface Props {
@@ -50,6 +53,8 @@ export function GameShell({ screen, data, onSelectStage, onGo, onSettings, onEra
   const isNotice = screen === 'wordCard';
   const isRetrieve = screen === 'retrieval';
   const isBuild = screen === 'sentenceBuilder';
+  const isPersonalise = screen === 'missionCard';
+  const isInteract = screen === 'pairRoom' || screen === 'roleCard' || screen === 'interaction' || screen === 'roleSwap';
 
   const select = (id: SceneObjectId, via: SelectionSource) => {
     setSelected(id);
@@ -84,7 +89,11 @@ export function GameShell({ screen, data, onSelectStage, onGo, onSettings, onEra
         ) : isRetrieve ? (
           <RetrievalScreen onBuild={() => onSelectStage('build')} />
         ) : isBuild ? (
-          <SentenceBuilder onNext={() => onGo('explore')} />
+          <SentenceBuilder onNext={() => onSelectStage('personalise')} />
+        ) : isPersonalise ? (
+          <PersonaliseScreen onInteract={() => onSelectStage('interact')} />
+        ) : isInteract ? (
+          <InteractScreen onDone={() => onGo('explore')} />
         ) : (
           <PhasePlaceholder meta={SCREEN_META[screen]} onBack={() => onGo('explore')} backLabel="Back to the canteen" dark />
         )}
@@ -108,6 +117,18 @@ export function GameShell({ screen, data, onSelectStage, onGo, onSettings, onEra
       {isBuild && (
         <MissionSheet objective={STAGE_META.build.objective} compact>
           <BuildProgress data={data} />
+        </MissionSheet>
+      )}
+      {isPersonalise && (
+        <MissionSheet objective={STAGE_META.personalise.objective} compact>
+          <div className="progress-row" data-testid="personalise-progress" data-complete={!!data.cycle.completed.personalise}>
+            <span className={data.cycle.completed.personalise ? 'pill pill-done' : 'pill'}>{data.cycle.completed.personalise ? '✓ Card ready' : data.personalise.cardGeneratedAt ? 'Card made' : 'No card yet'}</span>
+          </div>
+        </MissionSheet>
+      )}
+      {isInteract && (
+        <MissionSheet objective={STAGE_META.interact.objective} compact>
+          <InteractProgress data={data} />
         </MissionSheet>
       )}
       <MenuPanel
@@ -223,8 +244,23 @@ function BuildProgress({ data }: { data: AppState }) {
         {done ? '✓ ' : ''}
         {n} built · {B.MIN_BUILT} needed
       </span>
-      <p className="muted small">{done ? 'Build complete. Personalise arrives in Phase 06.' : 'Use the 6 patterns. Hints are there if you need them.'}</p>
+      <p className="muted small">{done ? 'Build complete. Make your mission card next.' : 'Use the 6 patterns. Hints are there if you need them.'}</p>
     </div>
   );
 }
 
+
+/** Interact progress: roles completed by each player (both are needed). */
+function InteractProgress({ data }: { data: AppState }) {
+  const m = data.pair.mission;
+  const done = !!data.cycle.completed.interact;
+  const roles = m ? (['p1', 'p2'] as const).reduce((n, p) => n + Number(m.rolesDone[p].customer) + Number(m.rolesDone[p].vendor), 0) : 0;
+  return (
+    <div className="progress-row" data-testid="interact-progress" data-complete={done}>
+      <span className={done ? 'pill pill-done' : 'pill'}>
+        {done ? '✓ ' : ''}
+        {m ? `Round ${M.currentRound(m).round} · ${roles}/4 roles` : 'Not paired yet'}
+      </span>
+    </div>
+  );
+}

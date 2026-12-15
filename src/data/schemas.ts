@@ -7,9 +7,10 @@
 import { z } from 'zod';
 import { STAGES } from '../learning/cycle/wordLinkLife';
 import { WORD_IDS } from '../missions/map01-canteen/content';
+import { TRANSACTION_FAILURES } from '../learning/mission/transaction';
 
-/** v2 (Phase 04): adds `encounter` and `vocabulary`. v3 (Phase 05): adds `retrieve`, `build`, `responses` and mastery dimensions. */
-export const SCHEMA_VERSION = 3;
+/** v2 (Phase 04): adds `encounter` and `vocabulary`. v3 (Phase 05): adds `retrieve`, `build`, `responses` and mastery dimensions. v4 (Phase 06): adds `personalise` and `pair`. */
+export const SCHEMA_VERSION = 4;
 
 const isoDate = z.iso.datetime();
 
@@ -149,6 +150,73 @@ export const activityResponseSchema = z.object({
 export type ActivityResponse = z.infer<typeof activityResponseSchema>;
 export const MAX_RESPONSES = 600;
 
+const mealIdSchema = z.enum(['chicken-rice', 'curry-rice', 'noodle-soup']);
+const drinkIdSchema = z.enum(['bottled-water', 'orange-juice']);
+/** Free text a learner typed: kept on this device only, never in evidence. Re-checked on load. */
+const cardTextSchema = z.string().max(40).regex(/^[\p{L}\p{M}\p{N} ,.'’-]*$/u).nullable();
+export const personalChoicesSchema = z.object({
+  cardName: cardTextSchema,
+  backupMealId: z.enum(['chicken-rice', 'curry-rice']),
+  drinkId: drinkIdSchema,
+  spice: z.enum(['no-spicy', 'spicy-ok']),
+  budget: z.union([z.literal(40), z.literal(50), z.literal(60)]),
+  foodNote: cardTextSchema,
+});
+export const personaliseStateSchema = z.object({ choices: personalChoicesSchema.nullable(), cardGeneratedAt: isoDate.nullable() });
+
+const customerCardSchema = z.object({
+  source: z.enum(['personal', 'default']),
+  cardName: cardTextSchema,
+  budget: z.number().int().positive(),
+  noSpicy: z.boolean(),
+  firstChoiceMealId: mealIdSchema,
+  backupMealId: mealIdSchema.nullable(),
+  drinkId: drinkIdSchema,
+  foodNote: cardTextSchema,
+});
+const playerSchema = z.enum(['p1', 'p2']);
+const turnRecordSchema = z.object({
+  seq: z.number().int().min(1),
+  turnId: z.string().regex(/^T\d{2}$/),
+  speaker: z.enum(['customer', 'vendor']),
+  hintLevel: z.number().int().min(0).max(3),
+  spokenAt: isoDate.nullable(),
+  attempts: z.array(z.object({ value: z.string().max(40), correct: z.boolean(), hintLevel: z.number().int().min(0).max(3), at: isoDate })),
+  closed: z.boolean(),
+  revealed: z.boolean(),
+});
+const roundSchema = z.object({
+  round: z.union([z.literal(1), z.literal(2)]),
+  customer: playerSchema,
+  card: customerCardSchema,
+  briefing: z.enum(['customer', 'vendor', 'done']),
+  turns: z.array(turnRecordSchema),
+  selection: z.object({ mealId: z.string().nullable(), drinkId: z.string().nullable(), heardTotal: z.number().nullable(), payment: z.number().nullable(), heardChange: z.number().nullable() }),
+  result: z.object({ ok: z.boolean(), total: z.number().nullable(), change: z.number().nullable(), failures: z.array(z.enum(TRANSACTION_FAILURES)) }).nullable(),
+  completedAt: isoDate.nullable(),
+});
+export const missionStateSchema = z.object({
+  rounds: z.array(roundSchema).min(1).max(2),
+  rolesDone: z.object({ p1: z.object({ customer: z.boolean(), vendor: z.boolean() }), p2: z.object({ customer: z.boolean(), vendor: z.boolean() }) }),
+  completedAt: isoDate.nullable(),
+});
+/** Spec §13 PairRoom. No names, no raw token: only the token's hash. */
+export const pairRoomSchema = z.object({
+  roomId: z.uuid(),
+  visibleCode: z.string().regex(/^[A-Z2-9]{6}$/),
+  internalTokenHash: z.string().regex(/^[0-9a-f]{64}$/),
+  mapId: z.literal('map01-canteen'),
+  mode: z.enum(['local', 'realtime']),
+  status: z.enum(['open', 'paired', 'closed']),
+  hostParticipantId: z.uuid(),
+  guestParticipantId: z.uuid().nullable(),
+  createdAt: isoDate,
+  expiresAt: isoDate,
+  joinFailures: z.number().int().min(0),
+  lockedUntil: isoDate.nullable(),
+});
+export const pairStateSchema = z.object({ room: pairRoomSchema.nullable(), mission: missionStateSchema.nullable() });
+
 export const appStateSchema = z.object({
   schemaVersion: z.literal(SCHEMA_VERSION),
   appVersion: z.string(),
@@ -164,5 +232,7 @@ export const appStateSchema = z.object({
   retrieve: retrieveStateSchema.nullable(),
   build: buildStateSchema.nullable(),
   responses: z.array(activityResponseSchema).max(MAX_RESPONSES),
+  personalise: personaliseStateSchema,
+  pair: pairStateSchema,
 });
 export type AppState = z.infer<typeof appStateSchema>;
