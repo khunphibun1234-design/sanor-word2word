@@ -193,3 +193,7 @@ The project owner explicitly authorised a backend ("เริ่ม Phase 09 ไ
 | One-phone play is unchanged and always available; a closed room offers "Start again (one phone or a new code)" | Local fallback (spec §8.1). |
 | A build without `VITE_SUPABASE_URL` / `VITE_SUPABASE_PUBLISHABLE_KEY` contains **no** backend code and shows no two-phone option | Safe default; verified in the build output. |
 | Two-browser E2E uses a local test server running the same room rules (`scripts/pair-test-server.mjs`, test build only) | This machine cannot reach the real project. |
+
+## Gate 09 answers (2026-12-16)
+
+The project owner approved everything ("อนุมัติทั้งหมด merge Phase 09 เข้า main ได้เลยครับ"): (1) Supabase with server-authoritative rooms; (2) timings 2 h / 10 min join / 15 min idle; (3) rate limits 5 wrong codes → 30 s lock, 10 rooms per hour; (4) server data deleted within 24 h; (6) merge into `main`. Item (5), how to run the live real-phone test (deploy the game, or run it locally with `.env.local`), was approved in principle without choosing an option: it is still open and will be asked before any web deployment.
