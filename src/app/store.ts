@@ -19,6 +19,7 @@ import type { CanDoId, CanDoLevel, PartnerType } from '../missions/map01-canteen
 import * as R from '../learning/retrieval/retrieval';
 import * as B from '../learning/build/builder';
 import * as M from '../learning/mission/mission';
+import { turnWords } from '../learning/mission/turnWords';
 import { cardFromChoices, checkChoices, DEFAULT_CHOICES, DEFAULT_CUSTOMER_CARD, type PersonalChoices } from '../learning/personalise/personalise';
 import { turn as turnDef } from '../missions/map01-canteen/interaction';
 import { LocalPassAndPlayAdapter, type JoinError, type PairRoomService } from '../pair/pairRoom';
@@ -750,7 +751,7 @@ export const createAppStore = (storage: KeyValueStore | null = browserStore(), a
         next = addResponse(next, `M${round.round}-${t.turnId}-${t.seq}`, n, { value, correct: r.state.correct, hintLevel: t.hintLevel, responseTimeMs: 0, at });
         if (r.state.correct) next = { ...next, rewards: { ...next.rewards, xp: next.rewards.xp + XP.speakingTurn } };
         // Words really used in a turn the listener understood (spec §10.3). A revealed turn does not count.
-        if (r.state.correct && data.learner) next = { ...next, vocabulary: recordInteractionUse(next.vocabulary, data.learner.learnerId, M.turnWords(t.turnId, value)) };
+        if (r.state.correct && data.learner) next = { ...next, vocabulary: recordInteractionUse(next.vocabulary, data.learner.learnerId, turnWords(t.turnId, value)) };
         commit(afterTurn(next, m));
       },
 

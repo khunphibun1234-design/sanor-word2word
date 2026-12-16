@@ -9,6 +9,9 @@
  * - Thai example translations are support text, not assessed.
  */
 import { z } from 'zod';
+import { menuItemSchema, MENU_DATA, type MenuItem } from './menu';
+
+export type { MenuItem };
 import { SCENE_OBJECT_IDS, type SceneObjectId } from '../../game3d/assets/manifest';
 
 export const WORD_IDS = ['W01', 'W02', 'W03', 'W04', 'W05', 'W06', 'W07', 'W08', 'W09', 'W10'] as const;
@@ -44,15 +47,6 @@ const patternSchema = z.object({
 });
 export type Pattern = z.infer<typeof patternSchema>;
 
-const menuItemSchema = z.object({
-  id: z.string().min(1),
-  name: z.string().min(1),
-  kind: z.enum(['meal', 'drink']),
-  priceBaht: z.number().int().positive(),
-  spicy: z.boolean(),
-  soldOutDuringMission: z.boolean(),
-});
-export type MenuItem = z.infer<typeof menuItemSchema>;
 
 export const contentSchema = z
   .object({
@@ -106,13 +100,7 @@ const RAW = {
     { id: 'P11', frame: 'Yes, please. / No, thank you.', function: 'accept or decline', coreVisible: false },
     { id: 'P12', frame: 'Thank you.', function: 'close politely', coreVisible: false },
   ],
-  menu: [
-    { id: 'chicken-rice', name: 'Chicken and rice', kind: 'meal', priceBaht: 25, spicy: false, soldOutDuringMission: false },
-    { id: 'curry-rice', name: 'Spicy curry with rice', kind: 'meal', priceBaht: 20, spicy: true, soldOutDuringMission: false },
-    { id: 'noodle-soup', name: 'Noodle soup', kind: 'meal', priceBaht: 20, spicy: false, soldOutDuringMission: true },
-    { id: 'bottled-water', name: 'Bottled water', kind: 'drink', priceBaht: 5, spicy: false, soldOutDuringMission: false },
-    { id: 'orange-juice', name: 'Orange juice', kind: 'drink', priceBaht: 10, spicy: false, soldOutDuringMission: false },
-  ],
+  menu: [...MENU_DATA],
 } satisfies z.input<typeof contentSchema>;
 
 /** Throws at module load if the content lock is broken (caught by the app error boundary and by unit tests). */

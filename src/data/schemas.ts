@@ -171,9 +171,9 @@ export const personalChoicesSchema = z.object({
 export const personaliseStateSchema = z.object({ choices: personalChoicesSchema.nullable(), cardGeneratedAt: isoDate.nullable() });
 
 const customerCardSchema = z.object({
-  source: z.enum(['personal', 'default']),
+  source: z.enum(['personal', 'default', 'hidden']),
   cardName: cardTextSchema,
-  budget: z.number().int().positive(),
+  budget: z.number().int().nonnegative(),
   noSpicy: z.boolean(),
   firstChoiceMealId: mealIdSchema,
   backupMealId: mealIdSchema.nullable(),

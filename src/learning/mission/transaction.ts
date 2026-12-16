@@ -3,14 +3,14 @@
  * the app comes from these functions and the locked menu data; no component
  * hard-codes "30" or "20".
  */
-import { MAP01_CONTENT, type MenuItem } from '../../missions/map01-canteen/content';
+import { MENU_DATA, type MenuItem } from '../../missions/map01-canteen/menu';
 
 export type MealId = 'chicken-rice' | 'curry-rice' | 'noodle-soup';
 export type DrinkId = 'bottled-water' | 'orange-juice';
 export const MEAL_IDS: readonly MealId[] = ['chicken-rice', 'curry-rice', 'noodle-soup'];
 export const DRINK_IDS: readonly DrinkId[] = ['bottled-water', 'orange-juice'];
 
-export const MENU: readonly MenuItem[] = MAP01_CONTENT.menu;
+export const MENU: readonly MenuItem[] = MENU_DATA;
 export const menuItem = (id: string): MenuItem | undefined => MENU.find((m) => m.id === id);
 export const isMealId = (id: string): id is MealId => (MEAL_IDS as readonly string[]).includes(id);
 export const isDrinkId = (id: string): id is DrinkId => (DRINK_IDS as readonly string[]).includes(id);

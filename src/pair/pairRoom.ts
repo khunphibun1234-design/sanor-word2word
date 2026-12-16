@@ -1,8 +1,8 @@
 /**
  * Pair Room service (spec §8.1–8.4). The app talks only to `PairRoomService`.
  * `LocalPassAndPlayAdapter` is the mandatory local mode: one device, no
- * account, no network, no secret. `RealtimePairAdapter` is a stub until a
- * backend is separately authorised (decision D7, Phase 09).
+ * account, no network, no secret. Two-device pairing (Phase 09) is
+ * `realtime/adapter.ts` (`RealtimePairAdapter`): the server owns that room.
  *
  * The visible code is 6 characters without 0/O/1/I/L (Gate 01 default). A
  * 128-bit internal token is generated and only its SHA-256 hash is stored.
@@ -42,7 +42,7 @@ export interface PairRoomService {
   closeRoom(room: PairRoom): PairRoom;
 }
 
-function randomCode(rand: (n: number) => Uint8Array): string {
+export function randomCode(rand: (n: number) => Uint8Array): string {
   // Rejection sampling keeps every character equally likely.
   const limit = 256 - (256 % CODE_ALPHABET.length);
   let out = '';
@@ -53,7 +53,7 @@ function randomCode(rand: (n: number) => Uint8Array): string {
   }
   return out;
 }
-const hex = (bytes: Uint8Array) => [...bytes].map((b) => b.toString(16).padStart(2, '0')).join('');
+export const hex = (bytes: Uint8Array) => [...bytes].map((b) => b.toString(16).padStart(2, '0')).join('');
 const browserRandom = (n: number) => crypto.getRandomValues(new Uint8Array(n));
 
 /** Codes are typed by children: ignore case, spaces and dashes. */
@@ -95,23 +95,6 @@ export class LocalPassAndPlayAdapter implements PairRoomService {
       return { ok: false, error: locked ? 'LOCKED' : 'CODE_MISMATCH', room: { ...room, joinFailures: locked ? 0 : joinFailures, lockedUntil: locked ? new Date(now.getTime() + JOIN_LOCK_MS).toISOString() : room.lockedUntil } };
     }
     return { ok: true, room: { ...room, status: 'paired', guestParticipantId, joinFailures: 0, lockedUntil: null } };
-  }
-  closeRoom(room: PairRoom): PairRoom {
-    return { ...room, status: 'closed' };
-  }
-}
-
-/** Two-device pairing needs a secure backend (spec §8.3–8.4). Not configured in this build. */
-export class RealtimePairAdapter implements PairRoomService {
-  readonly mode = 'realtime' as const;
-  available() {
-    return false;
-  }
-  createRoom(): Promise<PairRoom> {
-    return Promise.reject(new Error('NOT_CONFIGURED: real-time pairing needs an authorised backend (Phase 09)'));
-  }
-  joinRoom(room: PairRoom): JoinResult {
-    return { ok: false, error: 'NOT_CONFIGURED', room };
   }
   closeRoom(room: PairRoom): PairRoom {
     return { ...room, status: 'closed' };
