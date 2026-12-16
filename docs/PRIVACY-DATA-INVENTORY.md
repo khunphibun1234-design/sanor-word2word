@@ -1,7 +1,7 @@
 # Privacy and data inventory (spec §17)
 
-State at Phase 08 (build 0.8.0). **Everything listed here stays on the device where it was made.** The app has no server, no account and no analytics service; nothing is uploaded automatically. A report file leaves the device only when the learner saves it and hands it to the teacher themselves.
-Audio is recorded only if the learner chooses the optional recording and says Yes to the consent box; recordings stay on the device and are never uploaded. There is no public matchmaking, stranger discovery, public chat, public profile or location. Pairing is a private code between two people at the same device (`Trusted Friend/Partner`).
+State at Phase 09 (build 0.9.0). **Everything listed here stays on the device where it was made, except the two-phone room data in the server section below**, which is sent only when learners choose to play on two phones. The app has no account and no analytics service; nothing else is uploaded. A report file leaves the device only when the learner saves it and hands it to the teacher themselves.
+Audio is recorded only if the learner chooses the optional recording and says Yes to the consent box; recordings stay on the device and are never uploaded. There is no public matchmaking, stranger discovery, public chat, public profile or location. Pairing is a private code (or QR link) between two people who are together (`Trusted Friend/Partner`), on one phone or on two phones.
 
 Storage: browser `localStorage` on the device, keys `sanor-word2world:state` (progress), `sanor-word2world:events` (evidence log, max 3,000, oldest dropped) and, only after unreadable data was found, `sanor-word2world:state-backup`.
 Recordings: IndexedDB database `sanor-word2world-audio` (store `recordings`). Teacher data: `localStorage` key `sanor-word2world:teacher` (and `-backup` only after unreadable teacher data was found).
@@ -43,6 +43,20 @@ Recordings: IndexedDB database `sanor-word2world-audio` (store `recordings`). Te
 | Teacher PIN | Keeps learners out of the scores on a shared device | **Not stored.** Only a random salt and SHA-256 hash; failed-try count and lock time | Until erased | Erase teacher data |
 | CSV / printed class list | The teacher's own export | Downloaded/printed by the teacher; nicknames only if the learner allowed it **and** the teacher ticks "include nicknames" | Controlled by the teacher | — |
 
+## Two-phone pairing: data on the server (Phase 09)
+
+Supabase project `sanor-word2world`, region **Singapore (ap-southeast-1)**. Sent only when the learners choose "two phones". No name, nickname, card name, food note, comment, audio, IP address or location is stored by the app.
+
+| Field | Purpose | Storage | Retention | Deletion |
+|---|---|---|---|---|
+| Anonymous user (random uid, created time) | Lets the server know which phone is which player | Supabase Auth (anonymous, no email or phone) | Deleted by housekeeping after 24 h when not in a live room | Automatic; "Erase my data" also removes the phone's session (`sanor-word2world:pair-auth`) |
+| `pair_rooms`: room id, code hash, token hash, host uid, guest uid, status, closed reason, mission (rounds, menu ids, prices, turn records with listener picks as option ids/numbers, result), ready flags, version, times | Run the shared mission on the server | Postgres, RLS on and no access for apps | Closed rooms deleted after 1 h; any room after 24 h | Automatic; "Leave" closes the room at once |
+| `pair_views`: one row per player with that player's view (partner's Customer card replaced by a hidden card) | Push updates to each phone | Postgres + Realtime; RLS: a phone can read only its own row | Deleted with the room | Automatic |
+| `pair_join_failures`: uid, time | Rate limit wrong codes | Postgres, no app access | 1 day | Automatic |
+| Supabase platform logs (request metadata such as IP and time) | Run and secure the service | Supabase, not read by the app | Supabase's log retention (free plan: short) | Supabase |
+| On the phone: `pair.link` (room id, player slot, status, version, expiry, ready flags) | Resume after a reload | state | Until erased or "Start again" | Erase my data |
+| On the phone: code and QR link of the host | Show to the partner | **Memory only**, never stored; cleared once paired | Until paired or reload | Automatic |
+
 ## What is never collected
 
 Real names (the nickname and card name are optional and may be invented), contact details, photos, voice or audio, location, contacts, device identifiers, advertising IDs, free text inside evidence events, the raw room token, the teacher PIN in clear. Voice is recorded **only** with the learner's explicit Yes and stays on the device.
@@ -59,3 +73,6 @@ School procedure (spec §17): the app cannot check whether a school or guardian 
 - Unit `dashboard.test.ts`: invalid report files are refused without importing any part; no names in the CSV unless asked; CSV formula guard; only a salted PIN hash is stored.
 - E2E `speaking.spec.ts`: no network request during recording, saving and playback; export file has no free text; withdrawing consent empties IndexedDB.
 - E2E `teacher.spec.ts`: PIN absent from storage; unlocking not remembered after reload.
+- Unit `realtime.test.ts` / `pairFlow.test.ts`: only hashes of code and token are stored on the server; every view a phone receives hides the partner's card; card name and note never reach the server or the partner's phone; the code and token are never stored on either phone.
+- E2E `tests/e2e-pair/pair.spec.ts` (two browser contexts): the guest page never contains the host's card name or note; neither phone stores the code; the join link leaves the address bar at once.
+- Database check (2026-12-16, in a rolled-back transaction on the real project): each signed-in player reads only its own `pair_views` row; an anonymous (signed-out) request reads none; apps have no privileges on `pair_rooms` and `pair_join_failures`.

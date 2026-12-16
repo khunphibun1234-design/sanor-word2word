@@ -8,6 +8,9 @@
 import type { PairAction, PairRequest, PairResponse, PairView } from './protocol';
 import type { HostChoices } from './protocol';
 
+/** Where the Supabase client keeps this device's anonymous session (removed by "Erase all data"). */
+export const PAIR_AUTH_KEY = 'sanor-word2world:pair-auth';
+
 /** 'live': receiving updates; 'connecting': (re)connecting; 'lost': no connection right now. */
 export type LinkStatus = 'connecting' | 'live' | 'lost';
 

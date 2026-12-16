@@ -171,3 +171,25 @@ The project owner accepted: (1) the rubric descriptors as a draft; (2) the crite
 | Turning approval off blocks new recordings; recordings already made stay until the learner deletes them (the delete link stays visible) | A teacher setting does not silently delete a learner's data. |
 | The learner's Yes/No is still asked once per learner on the device, and can be withdrawn (which deletes the recordings) | Spec §17: the learner can still say no, and recordings can be deleted. |
 
+## Phase 09 approvals (2026-12-15)
+
+The project owner explicitly authorised a backend ("เริ่ม Phase 09 ได้เลยครับ และอนุมัติเรื่อง backend อย่างชัดเจนครับ"), then approved the proposal: (1) a new Supabase project `sanor-word2world` in Singapore (ap-southeast-1), with the old Sanor Quest project paused (it was already paused); (2) permission to create tables, RLS and pg_cron (migrations) and to deploy Edge Functions to that project; (3) anonymous sign-ins enabled by the owner in the Supabase Dashboard; (4) **the game itself is not deployed to the web in this phase**. A request to let this build machine reach the project directly was declined, so live tests from this machine were not run (see QA).
+
+## Decisions made in Phase 09 (documented; the first five are asked at Gate 09)
+
+| Decision | Reason |
+|---|---|
+| **Supabase** (Postgres + Realtime + one Edge Function `pair`), free plan, Singapore | One service for storage, push updates and server code; Asia region near Thai schools. Free plan limits: 200 concurrent Realtime connections, 100 messages/s, 2 active projects, pause after 7 days without activity. |
+| **Server-authoritative rooms**: the Edge Function runs the same pure rules as the app (`src/pair/realtime/server.ts`, bundled with esbuild) and keeps the full mission; each phone receives only its **own view** | §8.4: validate every message on the server; never trust client results. The other player's Customer card is replaced by a hidden card before it leaves the server. |
+| **Timings**: room 2 h; code and QR join window 10 min; closed after 15 min idle | §8.4 "expire unused rooms". Short enough for a lesson, long enough for a slow pair. |
+| **Rate limits**: 5 wrong joins in 10 min per device → 30 s lock; max 10 rooms per device per hour; plus Supabase's own limit on anonymous sign-ins per IP | §8.4 "rate limiting to joins". No IP address is stored by the app. |
+| **Retention**: closed rooms deleted after 1 h, any room after 24 h, join-failure records after 1 day, anonymous users after 24 h when not in a live room (pg_cron every 5 min) | Store the minimum, for the shortest time. |
+| Only ids and numbers go to the server: plan-B meal, drink, spice choice, budget. **The card name and food note never leave the phone** (they are added back only on the owner's own screen) | §8.4 "store the minimum"; no personal free text on a server. |
+| Join by code (6 characters) or QR link `#join=<roomId>.<token>`; the 128-bit token is stored on the server only as a SHA-256 hash; the link is removed from the address bar at once and the token kept in memory only | §8.5: short-lived token, no personal data, manual code fallback. |
+| The host's code and QR are kept in memory only (never stored): after a reload the host sees "code hidden" and can make a new one | A join secret should not sit in storage. |
+| Each phone records its own learner's evidence from the change between two views: hints and words it spoke, responses it answered; both record turns and results | Evidence stays per learner; no partner text; no result computed on the phone. |
+| New evidence event `pair_room_closed` (`mode`, `reason` code) | Researchers can see why a two-phone room ended (completed, left, idle, expired). |
+| The Supabase anonymous session is kept in `localStorage` (`sanor-word2world:pair-auth`) so a reload rejoins as the same player; "Erase my data" removes it | Reconnection after a reload. |
+| One-phone play is unchanged and always available; a closed room offers "Start again (one phone or a new code)" | Local fallback (spec §8.1). |
+| A build without `VITE_SUPABASE_URL` / `VITE_SUPABASE_PUBLISHABLE_KEY` contains **no** backend code and shows no two-phone option | Safe default; verified in the build output. |
+| Two-browser E2E uses a local test server running the same room rules (`scripts/pair-test-server.mjs`, test build only) | This machine cannot reach the real project. |

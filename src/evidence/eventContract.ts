@@ -48,6 +48,8 @@ export const EVIDENCE_EVENT_NAMES = [
   'roles_swapped',
   'mission_result_submitted',
   'interact_completed',
+  // Two-device pairing (Phase 09): why a server room closed (a code only).
+  'pair_room_closed',
   // Stage 7 Transfer (Phase 07)
   'transfer_partner_selected',
   'transfer_details_changed',

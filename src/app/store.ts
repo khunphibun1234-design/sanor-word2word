@@ -23,6 +23,10 @@ import { turnWords } from '../learning/mission/turnWords';
 import { cardFromChoices, checkChoices, DEFAULT_CHOICES, DEFAULT_CUSTOMER_CARD, type PersonalChoices } from '../learning/personalise/personalise';
 import { turn as turnDef } from '../missions/map01-canteen/interaction';
 import { LocalPassAndPlayAdapter, type JoinError, type PairRoomService } from '../pair/pairRoom';
+import { RealtimePairAdapter, joinLink, parseJoinHash, type LinkStatus } from '../pair/realtime/adapter';
+import { pairConnector } from '../pair/realtime/config';
+import { PAIR_AUTH_KEY } from '../pair/realtime/adapter';
+import type { PairAction, PairError, PairResponse, PairView } from '../pair/realtime/protocol';
 import { word, type WordId } from '../missions/map01-canteen/content';
 import { XP } from '../rewards/xp';
 import * as S from '../assessment/speakingEvidence';
@@ -98,6 +102,27 @@ export interface AppStore {
   missionConfirm(value: string): void;
   missionReveal(): void;
   swapRoles(): void;
+  // Stage 6 Interact on two devices (Phase 09). The server owns the room; this device shows its own view.
+  /** Connection state of the two-device room (not stored). */
+  pairLinkStatus: LinkStatus | null;
+  /** The host's code and QR link, in memory only, while the room waits for the partner. */
+  pairSecret: { code: string; link: string } | null;
+  /** A join link opened from a QR code, in memory only. */
+  pendingJoin: { roomId: string; token: string } | null;
+  /** The last refusal from the server for the current room action. */
+  pairError: PairError | null;
+  /** Two-device play is configured for this build and the device is online. */
+  remoteAvailable(): boolean;
+  createRemoteRoom(): Promise<PairError | null>;
+  joinRemoteByCode(code: string): Promise<PairError | null>;
+  joinRemoteByLink(): Promise<PairError | null>;
+  setPendingJoin(j: { roomId: string; token: string } | null): void;
+  /** Fetch the latest view (after a reload, reconnection or tab switch). */
+  resumeRemote(): Promise<void>;
+  /** Close the room for both devices. */
+  leaveRemote(): Promise<void>;
+  /** Forget the two-device room and play on this device only (local pass-and-play). */
+  playOnOneDevice(): void;
   // Stage 7 Transfer (Phase 07)
   transferPartner(type: PartnerType): void;
   transferDetail<K extends keyof TransferDetails>(key: K, value: TransferDetails[K]): void;
@@ -165,10 +190,10 @@ const browserStore = (): KeyValueStore | null => {
 };
 
 let noticeSeq = 0;
-/** Pair mode. Only the local pass-and-play adapter exists until real-time pairing is authorised (spec §8.1, D7). */
+/** One-device mode (spec §8.2): always available, no network. */
 const pairService: PairRoomService = new LocalPassAndPlayAdapter();
 
-export const createAppStore = (storage: KeyValueStore | null = browserStore(), audio: AudioStore = defaultAudioStore()) =>
+export const createAppStore = (storage: KeyValueStore | null = browserStore(), audio: AudioStore = defaultAudioStore(), remote: RealtimePairAdapter = new RealtimePairAdapter(pairConnector())) =>
   create<AppStore>()((set, get) => {
     const commit = (data: AppState) => {
       set({ data });
@@ -201,6 +226,133 @@ export const createAppStore = (storage: KeyValueStore | null = browserStore(), a
     /** Review items are retrieval evidence too; the payload says it was a spaced review and which step. */
     const modeOf = (data: AppState, which: PracticeKind, wordId: WordId): EventPayload => (which === 'review' ? { mode: 'review', reviewStep: data.review.words[wordId]?.step ?? null } : {});
 
+
+    // ── Two-device room (Phase 09) ──────────────────────────────────────────
+    let stopWatch: (() => void) | null = null;
+    let wakeListeners = false;
+    const linkOf = (v: PairView): NonNullable<AppState['pair']['link']> => ({ roomId: v.roomId, me: v.me, status: v.status, closedReason: v.closedReason, version: v.version, expiresAt: v.expiresAt, ready: v.ready });
+
+    const startWatch = (roomId: string) => {
+      stopWatch?.();
+      stopWatch = remote.watch(
+        roomId,
+        (v) => applyView(v),
+        (st) => {
+          const was = get().pairLinkStatus;
+          set({ pairLinkStatus: st });
+          // Back online: fetch anything missed while the connection was down.
+          if (st === 'live' && was !== 'live') void get().resumeRemote();
+        },
+      );
+      if (!wakeListeners && typeof window !== 'undefined') {
+        wakeListeners = true;
+        const wake = () => {
+          if (get().data.pair.link && document.visibilityState !== 'hidden') void get().resumeRemote();
+        };
+        window.addEventListener('online', wake);
+        document.addEventListener('visibilitychange', wake);
+        window.addEventListener('offline', () => get().data.pair.link && set({ pairLinkStatus: 'lost' }));
+      }
+    };
+    const stopWatching = () => {
+      stopWatch?.();
+      stopWatch = null;
+    };
+
+    /**
+     * Take this device's view from the server. Evidence is recorded from the
+     * difference between the old and the new view, from this device's side:
+     * it never computes a result itself (spec §8.4).
+     */
+    function applyView(v: PairView) {
+      const data = get().data;
+      const link = data.pair.link;
+      if (!link || v.roomId !== link.roomId || v.me !== link.me) return;
+      if (v.version <= link.version && data.pair.mission) return;
+      const before = data.pair.mission;
+      let next: AppState = { ...data, pair: { ...data.pair, mission: v.mission, link: linkOf(v) } };
+      if (link.status === 'open' && v.status !== 'open') {
+        record('pair_joined', 'interact', { mode: 'realtime' });
+        record('role_assigned', 'interact', { round: 1, player: v.me, role: M.currentRound(v.mission).customer === v.me ? 'customer' : 'vendor' });
+      }
+      next = remoteEvidence(next, before, v.mission, v.me);
+      if (v.status === 'closed' && link.status !== 'closed') {
+        record('pair_room_closed', 'interact', { mode: 'realtime', reason: v.closedReason ?? 'unknown' });
+        stopWatching();
+      }
+      if (v.status !== 'open') set({ pairSecret: null });
+      commit(next);
+    }
+
+    /** Events, responses, XP and word use for what changed between two views. */
+    function remoteEvidence(data: AppState, before: M.MissionState | null, after: M.MissionState, me: M.Player): AppState {
+      let next = data;
+      after.rounds.forEach((round, i) => {
+        const was = before?.rounds[i];
+        if (!was && i === 1) {
+          record('roles_swapped', 'interact', { round: 2 });
+          record('role_assigned', 'interact', { round: 2, player: me, role: round.customer === me ? 'customer' : 'vendor' });
+        }
+        for (const t of round.turns) {
+          const bt = was?.turns.find((x) => x.seq === t.seq);
+          const def = turnDef(t.turnId);
+          const speaker = M.playerFor(round, t.speaker);
+          const iSpoke = speaker === me;
+          if (iSpoke && t.hintLevel > (bt?.hintLevel ?? 0)) record('hint_requested', 'interact', { activityId: t.turnId, round: round.round, role: t.speaker, level: t.hintLevel, mode: 'realtime' });
+          t.attempts.slice(bt?.attempts.length ?? 0).forEach((a, k) => {
+            const n = (bt?.attempts.length ?? 0) + k + 1;
+            record('speaking_turn_marked', 'interact', { round: round.round, turnId: t.turnId, fn: def.fn, speakerRole: t.speaker, speaker, hintLevel: a.hintLevel, attempt: n, listenerCorrect: a.correct, revealed: false, mode: 'realtime' });
+            // The listener answered on this device: that answer is this learner's response.
+            if (!iSpoke) next = addResponse(next, `M${round.round}-${t.turnId}-${t.seq}`, n, { value: a.value, correct: a.correct, hintLevel: a.hintLevel, responseTimeMs: 0, at: a.at });
+            if (a.correct) next = { ...next, rewards: { ...next.rewards, xp: next.rewards.xp + XP.speakingTurn } };
+            // Words this learner really said in a turn the partner understood (spec §10.3).
+            if (a.correct && iSpoke && next.learner) next = { ...next, vocabulary: recordInteractionUse(next.vocabulary, next.learner.learnerId, turnWords(t.turnId, a.value)) };
+          });
+          if (t.revealed && !bt?.revealed) {
+            record('speaking_turn_marked', 'interact', { round: round.round, turnId: t.turnId, fn: def.fn, speakerRole: t.speaker, speaker, hintLevel: t.hintLevel, attempt: t.attempts.length, listenerCorrect: false, revealed: true, mode: 'realtime' });
+            next = { ...next, rewards: { ...next.rewards, xp: next.rewards.xp + XP.speakingTurnRevealed } };
+          }
+        }
+      });
+      return afterTurn(next, before ?? after);
+    }
+
+    /** Handle a server answer: adopt the view it carries; remember a refusal for the UI. */
+    const settle = (r: PairResponse): PairError | null => {
+      if (r.view) applyView(r.view);
+      if (r.ok) {
+        set({ pairError: null, pairLinkStatus: get().pairLinkStatus === 'lost' ? 'connecting' : get().pairLinkStatus });
+        return null;
+      }
+      if (r.error === 'OFFLINE') set({ pairLinkStatus: 'lost' });
+      set({ pairError: r.error });
+      return r.error;
+    };
+
+    const act = (action: PairAction) => {
+      const link = get().data.pair.link;
+      if (!link || link.status !== 'paired') return;
+      void remote.act(link.roomId, link.version, action).then((r) => {
+        const err = settle(r);
+        // Someone else changed the room first: we now hold the latest view, nothing else to do.
+        if (err === 'STALE' && !r.view) void get().resumeRemote();
+      });
+    };
+
+    /** Adopt a room this device just created or joined. */
+    const adopt = (r: PairResponse, mode: 'host' | 'guest') => {
+      if (!r.ok) return settle(r);
+      const data = get().data;
+      const v = r.view;
+      if (mode === 'host') record('pair_room_created', 'interact', { mode: 'realtime' });
+      // A fresh link with no mission yet and status 'open', so applyView records everything from the start.
+      commit({ ...data, pair: { room: null, mission: null, link: { ...linkOf(v), status: 'open' } } });
+      set({ pairError: null, pendingJoin: null, pairSecret: mode === 'host' && r.code && r.token ? { code: r.code, link: joinLink(typeof location === 'undefined' ? '' : location.href, v.roomId, r.token) } : null });
+      applyView(v);
+      startWatch(v.roomId);
+      return null;
+    };
+
     return {
       boot: 'loading',
       resetReason: null,
@@ -220,6 +372,16 @@ export const createAppStore = (storage: KeyValueStore | null = browserStore(), a
       },
 
       handleHash(hash) {
+        const join = parseJoinHash(hash);
+        if (join) {
+          // Keep the short-lived token in memory only and take it out of the address bar and history.
+          set({ pendingJoin: join });
+          if (typeof history !== 'undefined') history.replaceState(null, '', location.pathname + location.search);
+          const d = get().data;
+          if (d.cycle.completed.personalise && !d.pair.link) get().openStage('interact');
+          else get().showNotice('Pair link saved. Finish your mission card in Stage 5, then open Stage 6 Interact to join.');
+          return;
+        }
         const fromHash = screenFromHash(hash);
         if (!fromHash) return;
         if ('screen' in fromHash) get().go(fromHash.screen);
@@ -305,6 +467,16 @@ export const createAppStore = (storage: KeyValueStore | null = browserStore(), a
       },
 
       eraseAllData() {
+        // Two phones: close the room and forget this device's anonymous pairing session.
+        const link = get().data.pair.link;
+        if (link && link.status !== 'closed') void remote.leave(link.roomId);
+        stopWatching();
+        set({ pairSecret: null, pendingJoin: null, pairLinkStatus: null, pairError: null });
+        try {
+          window.localStorage.removeItem(PAIR_AUTH_KEY);
+        } catch {
+          /* no storage */
+        }
         evidence.clear();
         void audio.clear().catch(() => undefined);
         if (storage) {
@@ -315,6 +487,72 @@ export const createAppStore = (storage: KeyValueStore | null = browserStore(), a
       },
 
       evidence,
+
+      pairLinkStatus: null,
+      pairSecret: null,
+      pendingJoin: null,
+      pairError: null,
+
+      remoteAvailable() {
+        return remote.available();
+      },
+
+      async createRemoteRoom() {
+        const data = get().data;
+        const c = data.personalise.choices;
+        if (!data.learner || !data.cycle.completed.personalise || !c || data.pair.link || data.pair.room) return 'NOT_NOW';
+        // Only ids and numbers leave the device: never the card name or the food note.
+        return adopt(await remote.create({ backupMealId: c.backupMealId, drinkId: c.drinkId, spice: c.spice, budget: c.budget }), 'host');
+      },
+
+      async joinRemoteByCode(code) {
+        const data = get().data;
+        if (!data.learner || !data.cycle.completed.personalise || data.pair.link || data.pair.room) return 'NOT_NOW';
+        return adopt(await remote.joinByCode(code), 'guest');
+      },
+
+      async joinRemoteByLink() {
+        const data = get().data;
+        const j = get().pendingJoin;
+        if (!j) return 'BAD_REQUEST';
+        if (!data.learner || !data.cycle.completed.personalise || data.pair.link || data.pair.room) return 'NOT_NOW';
+        return adopt(await remote.joinByLink(j.roomId, j.token), 'guest');
+      },
+
+      setPendingJoin(j) {
+        set({ pendingJoin: j });
+      },
+
+      async resumeRemote() {
+        const link = get().data.pair.link;
+        if (!link) return;
+        const r = await remote.resume(link.roomId);
+        if (r.ok || r.view) settle(r);
+        else if (r.error === 'NOT_MEMBER') {
+          // The server no longer has this room (cleaned up): treat it as closed.
+          const data = get().data;
+          if (data.pair.link) commit({ ...data, pair: { ...data.pair, link: { ...data.pair.link, status: 'closed', closedReason: data.pair.link.closedReason ?? 'expired' } } });
+          stopWatching();
+        } else settle(r);
+        const now = get().data.pair.link;
+        if (now && now.status !== 'closed' && !stopWatch) startWatch(now.roomId);
+      },
+
+      async leaveRemote() {
+        const link = get().data.pair.link;
+        if (!link) return;
+        settle(await remote.leave(link.roomId));
+      },
+
+      playOnOneDevice() {
+        const data = get().data;
+        const link = data.pair.link;
+        if (!link) return;
+        if (link.status !== 'closed') void remote.leave(link.roomId);
+        stopWatching();
+        set({ pairSecret: null, pairLinkStatus: null, pairError: null });
+        commit({ ...data, pair: { room: null, mission: null, link: null } });
+      },
 
       viewClue(wordId) {
         const data = get().data;
@@ -682,11 +920,11 @@ export const createAppStore = (storage: KeyValueStore | null = browserStore(), a
 
       async createPairRoom() {
         const data = get().data;
-        if (!data.learner || !data.cycle.completed.personalise || data.pair.room) return;
+        if (!data.learner || !data.cycle.completed.personalise || data.pair.room || data.pair.link) return;
         const room = await pairService.createRoom(data.learner.learnerId, new Date());
         record('pair_room_created', 'interact', { mode: room.mode });
         const now = get().data; // state may have changed while hashing
-        commit({ ...now, pair: { room, mission: null } });
+        commit({ ...now, pair: { room, mission: null, link: null } });
       },
 
       joinPairRoom(code) {
@@ -703,11 +941,12 @@ export const createAppStore = (storage: KeyValueStore | null = browserStore(), a
         record('pair_joined', 'interact', { mode: r.room.mode });
         record('role_assigned', 'interact', { round: 1, player: 'p1', role: 'customer' });
         record('role_assigned', 'interact', { round: 1, player: 'p2', role: 'vendor' });
-        commit({ ...data, pair: { room: r.room, mission } });
+        commit({ ...data, pair: { room: r.room, mission, link: null } });
         return null;
       },
 
       briefingNext() {
+        if (get().data.pair.link) return act({ type: 'ready' });
         const data = get().data;
         const m = data.pair.mission;
         if (!m) return;
@@ -716,6 +955,7 @@ export const createAppStore = (storage: KeyValueStore | null = browserStore(), a
       },
 
       missionHint() {
+        if (get().data.pair.link) return act({ type: 'hint' });
         const data = get().data;
         const m = data.pair.mission;
         if (!m) return;
@@ -727,6 +967,7 @@ export const createAppStore = (storage: KeyValueStore | null = browserStore(), a
       },
 
       missionSpoken() {
+        if (get().data.pair.link) return act({ type: 'spoken' });
         const data = get().data;
         const m = data.pair.mission;
         if (!m) return;
@@ -735,6 +976,7 @@ export const createAppStore = (storage: KeyValueStore | null = browserStore(), a
       },
 
       missionConfirm(value) {
+        if (get().data.pair.link) return act({ type: 'confirm', value });
         const data = get().data;
         const m = data.pair.mission;
         const t = m && M.openTurn(m);
@@ -756,6 +998,7 @@ export const createAppStore = (storage: KeyValueStore | null = browserStore(), a
       },
 
       missionReveal() {
+        if (get().data.pair.link) return act({ type: 'reveal' });
         const data = get().data;
         const m = data.pair.mission;
         const t = m && M.openTurn(m);
@@ -769,6 +1012,7 @@ export const createAppStore = (storage: KeyValueStore | null = browserStore(), a
       },
 
       swapRoles() {
+        if (get().data.pair.link) return act({ type: 'swap' });
         const data = get().data;
         const m = data.pair.mission;
         if (!m) return;

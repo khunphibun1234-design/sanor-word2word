@@ -42,6 +42,8 @@ export const MIGRATIONS: Record<number, Migration> = {
   },
   // v5 (Phase 07) → v6 (Phase 08): no speaking evidence existed yet; the nickname is not shared until the learner allows it.
   5: (s) => ({ ...s, schemaVersion: 6, speaking: emptySpeaking() }),
+  // v6 (Phase 08) → v7 (Phase 09): no two-device room existed yet.
+  6: (s) => ({ ...s, schemaVersion: 7, pair: { ...(s.pair as object), link: null } }),
 };
 
 export interface KeyValueStore {
@@ -67,7 +69,7 @@ export function createInitialState(): AppState {
     build: null,
     responses: [],
     personalise: { choices: null, cardGeneratedAt: null },
-    pair: { room: null, mission: null },
+    pair: { room: null, mission: null, link: null },
     transfer: emptyTransfer(),
     reflections: [],
     review: { words: {}, session: null, sessionStep: { round: 0 } },

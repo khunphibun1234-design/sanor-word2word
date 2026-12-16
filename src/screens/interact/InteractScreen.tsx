@@ -9,10 +9,13 @@ import { turn as turnDef, type Role } from '../../missions/map01-canteen/interac
 import { CODE_LENGTH, type JoinError } from '../../pair/pairRoom';
 import { ChoiceGroup } from '../practice/ChoiceGroup';
 import { CustomerCardView, VendorCardView } from './RoleCards';
+import { RemoteInteract, TwoPhoneChoice } from './RemoteInteract';
 
 const ROLE_LABEL: Record<Role, string> = { customer: 'Customer', vendor: 'Vendor' };
 const ROLE_TH: Record<Role, string> = { customer: 'ลูกค้า', vendor: 'คนขาย' };
 const PLAYER_LABEL: Record<M.Player, string> = { p1: 'Player 1 (you)', p2: 'Player 2 (partner)' };
+/** On two phones each device is one player: "You" and "Your partner". */
+export const playerLabel = (p: M.Player, me?: M.Player) => (me ? (p === me ? 'You' : 'Your partner') : PLAYER_LABEL[p]);
 const JOIN_ERROR: Record<JoinError, string> = {
   CODE_MISMATCH: 'That code is not right. Ask Player 1 to say it again.',
   LOCKED: 'Too many wrong codes. Wait 30 seconds, then try again.',
@@ -23,7 +26,7 @@ const JOIN_ERROR: Record<JoinError, string> = {
 };
 
 /** Hide a revealed private card when the app goes to the background (app switchers take screenshots). */
-function useHideOnBackground(hide: () => void) {
+export function useHideOnBackground(hide: () => void) {
   const cb = useRef(hide);
   cb.current = hide;
   useEffect(() => {
@@ -33,16 +36,17 @@ function useHideOnBackground(hide: () => void) {
   }, []);
 }
 
-function RoleCard({ role, round }: { role: Role; round: M.RoundState }) {
+export function RoleCard({ role, round }: { role: Role; round: M.RoundState }) {
   return role === 'customer' ? <CustomerCardView p={customerPayload(round.card)} /> : <VendorCardView p={vendorPayload()} />;
 }
 
 /** Stage 6 Interact: local pass-and-play (spec §8.2) with the "speak, then the listener confirms" protocol (D3). */
 export function InteractScreen({ onDone }: { onDone(): void }) {
   const data = useApp((s) => s.data);
-  const { room, mission } = data.pair;
+  const { room, mission, link } = data.pair;
   let body;
-  if (!room) body = <PairIntro />;
+  if (link) body = <RemoteInteract onDone={onDone} />;
+  else if (!room) body = <PairIntro />;
   else if (!mission) body = <JoinStep code={room.visibleCode} />;
   else {
     const r = M.currentRound(mission);
@@ -78,7 +82,7 @@ function PairIntro() {
         <li>Speak in English. The listener taps what they heard.</li>
         <li>Then swap roles. You both need to play both roles.</li>
       </ul>
-      <p className="muted small">No names are needed and nothing is sent anywhere. Everything stays on this phone.</p>
+      <p className="muted small">One phone: no names are needed and nothing is sent anywhere. Everything stays on this phone.</p>
       <button
         type="button"
         className="btn btn-primary btn-block"
@@ -91,6 +95,7 @@ function PairIntro() {
       >
         Make a private pair code
       </button>
+      <TwoPhoneChoice />
     </section>
   );
 }
@@ -213,7 +218,7 @@ function Briefing({ round }: { round: M.RoundState }) {
 }
 
 /** Re-open your own card during the mission, after confirming only you are looking. */
-function PeekButton({ role, round }: { role: Role; round: M.RoundState }) {
+export function PeekButton({ role, round }: { role: Role; round: M.RoundState }) {
   const [open, setOpen] = useState(false);
   const [revealed, setRevealed] = useState(false);
   useHideOnBackground(() => setRevealed(false));
@@ -276,7 +281,7 @@ function HintPanel({ level, turnId, muted }: { level: number; turnId: string; mu
   );
 }
 
-function Board({ mission, round, muted }: { mission: M.MissionState; round: M.RoundState; muted: boolean }) {
+export function Board({ mission, round, muted, me }: { mission: M.MissionState; round: M.RoundState; muted: boolean; me?: M.Player }) {
   const a = useApp.getState();
   const rec = M.openTurn(mission)!;
   const t = turnDef(rec.turnId);
@@ -287,6 +292,9 @@ function Board({ mission, round, muted }: { mission: M.MissionState; round: M.Ro
   const wrong = M.wrongCount(rec);
   const listening = rec.spokenAt !== null;
   const doneFns = new Set(round.turns.filter((x) => x.closed).map((x) => turnDef(x.turnId).fn));
+  // Two phones: each device does only its own part; the other part shows a waiting panel.
+  const mySpeak = !me || M.playerFor(round, speaker) === me;
+  const myListen = !me || M.playerFor(round, listener) === me;
 
   useEffect(() => {
     setChoice(null);
@@ -300,7 +308,7 @@ function Board({ mission, round, muted }: { mission: M.MissionState; round: M.Ro
           Round {round.round} · {doneFns.size} of 10 steps done
         </span>
         <p className="roles-line small">
-          Customer: {PLAYER_LABEL[round.customer]} · Vendor: {PLAYER_LABEL[M.other(round.customer)]}
+          Customer: {playerLabel(round.customer, me)} · Vendor: {playerLabel(M.other(round.customer), me)}
         </p>
       </header>
       <ol className="fn-dots" aria-hidden="true">
@@ -309,7 +317,20 @@ function Board({ mission, round, muted }: { mission: M.MissionState; round: M.Ro
         ))}
       </ol>
 
-      {!listening ? (
+      {me && ((!listening && !mySpeak) || (listening && !myListen)) ? (
+        <>
+          <h1 tabIndex={-1} ref={headRef} data-autofocus>
+            <span aria-hidden="true">{listening ? '⏳ ' : '👂 '}</span>
+            {listening ? 'Your partner is choosing what they heard' : `Listen: your partner is the ${ROLE_LABEL[speaker]}`}
+          </h1>
+          <p className="waiting-partner" data-testid="partner-turn" role="status">
+            {listening ? 'Wait a moment. Your screen changes when they answer.' : `Their goal: ${t.goal} When they tap “I said it”, you choose what you heard.`}
+          </p>
+          <div className="peek-row">
+            <PeekButton role={listening ? speaker : listener} round={round} />
+          </div>
+        </>
+      ) : !listening ? (
         <>
           <h1 tabIndex={-1} ref={headRef} data-autofocus>
             <span aria-hidden="true">🗣️ </span>
@@ -393,7 +414,7 @@ function RoundSummary({ round }: { round: M.RoundState }) {
   );
 }
 
-function RoundDone({ round, mission }: { round: M.RoundState; mission: M.MissionState }) {
+export function RoundDone({ round, mission, me }: { round: M.RoundState; mission: M.MissionState; me?: M.Player }) {
   const a = useApp.getState();
   return (
     <section className="practice-card" data-testid="round-done" data-round={round.round}>
@@ -407,7 +428,7 @@ function RoundDone({ round, mission }: { round: M.RoundState; mission: M.Mission
       <ul className="summary-list small" data-testid="roles-done">
         {(['p1', 'p2'] as const).map((p) => (
           <li key={p}>
-            {PLAYER_LABEL[p]}: Customer {mission.rolesDone[p].customer ? '✓' : '—'} · Vendor {mission.rolesDone[p].vendor ? '✓' : '—'}
+            {playerLabel(p, me)}: Customer {mission.rolesDone[p].customer ? '✓' : '—'} · Vendor {mission.rolesDone[p].vendor ? '✓' : '—'}
           </li>
         ))}
       </ul>
@@ -419,7 +440,7 @@ function RoundDone({ round, mission }: { round: M.RoundState; mission: M.Mission
   );
 }
 
-function MissionComplete({ mission, onDone }: { mission: M.MissionState; onDone(): void }) {
+export function MissionComplete({ mission, onDone, me }: { mission: M.MissionState; onDone(): void; me?: M.Player }) {
   return (
     <section className="practice-card" data-testid="mission-complete">
       <header className="practice-head">
@@ -431,7 +452,7 @@ function MissionComplete({ mission, onDone }: { mission: M.MissionState; onDone(
       <p>Both of you played the Customer and the Vendor.</p>
       {mission.rounds.map((r) => (
         <div key={r.round} className="small">
-          <strong>Round {r.round}</strong> (Customer: {PLAYER_LABEL[r.customer]}): <RoundSummary round={r} />
+          <strong>Round {r.round}</strong> (Customer: {playerLabel(r.customer, me)}): <RoundSummary round={r} />
         </div>
       ))}
       <p className="muted small">This shows you completed the conversation together. It is not a speaking score.</p>

@@ -9,3 +9,4 @@ coverage/
 .env.*
 supabase/functions/*/dist/
 supabase/.temp/
+dist-pairtest/

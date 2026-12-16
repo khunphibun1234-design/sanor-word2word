@@ -199,7 +199,7 @@ describe('schema v4 → v5', () => {
     delete v4.review;
     delete v4.speaking;
     for (const v of Object.values(v4.vocabulary as Record<string, Record<string, unknown>>)) delete v.retainedAfterDelay;
-    expect(migrate(v4).schemaVersion).toBe(6);
+    expect(migrate(v4).schemaVersion).toBe(7);
     const store = new MemoryStore();
     store.setItem(STATE_KEY, JSON.stringify(v4));
     const r = loadState(store);

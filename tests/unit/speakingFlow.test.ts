@@ -196,7 +196,7 @@ describe('schema v5 → v6', () => {
     const v6 = JSON.parse(storage.getItem(STATE_KEY)!);
     const v5: Record<string, unknown> = { ...v6, schemaVersion: 5 };
     delete v5.speaking;
-    expect(migrate(v5).schemaVersion).toBe(6);
+    expect(migrate(v5).schemaVersion).toBe(7);
     const store = new MemoryStore();
     store.setItem(STATE_KEY, JSON.stringify(v5));
     const r = loadState(store);
