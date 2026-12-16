@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CODE_ALPHABET, JOIN_LOCK_MS, LocalPassAndPlayAdapter, MAX_JOIN_FAILURES, RealtimePairAdapter, isWellFormedCode, normaliseCode, type PairRoomService } from '../../src/pair/pairRoom';
+import { CODE_ALPHABET, JOIN_LOCK_MS, LocalPassAndPlayAdapter, MAX_JOIN_FAILURES, isWellFormedCode, normaliseCode, type PairRoomService } from '../../src/pair/pairRoom';
 import { pairRoomSchema } from '../../src/data/schemas';
 
 const host = '6f1c2a54-3b0e-4f5e-9c8a-1d2e3f4a5b6c';
@@ -60,13 +60,5 @@ describe('PairRoomService: local pass-and-play adapter (spec §8.1, §8.2, §8.4
     expect(normaliseCode(' ab-c d2 ')).toBe('ABCD2');
     expect(isWellFormedCode('abc 234')).toBe(true);
     expect(isWellFormedCode('ABC10O')).toBe(false);
-  });
-});
-
-describe('PairRoomService: real-time adapter is not configured', () => {
-  it('refuses to create or join rooms', async () => {
-    const svc = new RealtimePairAdapter();
-    expect(svc.available()).toBe(false);
-    await expect(svc.createRoom()).rejects.toThrow(/NOT_CONFIGURED/);
   });
 });

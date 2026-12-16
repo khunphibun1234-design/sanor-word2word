@@ -49,7 +49,7 @@ There is no URL router. On load and on `hashchange`, only `#teacher` is honoured
 
 ## Stored data
 
-Key `sanor-word2world:state`, `schemaVersion` (now 6), validated with Zod on every load:
+Key `sanor-word2world:state`, `schemaVersion` (now 7), validated with Zod on every load:
 `learner` (LearnerProfile), `session` (LearningSession), `briefingAcknowledged`, `cycle`, `rewards` (XP/stars/badges, motivation only), `settings`.
 Schema v2 (Phase 04) adds `encounter.clues` (per word: viewedAt, prediction, predictedAt) and `vocabulary` (spec §13 VocabularyProgress per word, created only when a card is opened). `MIGRATIONS[1]` upgrades v1 data from Phases 02–03 without inventing progress.
 Schema v3 (Phase 05) adds `retrieve` (the stored set, per-item records with every attempt), `build` (queue, per-task records, word-bank order), `responses` (spec §13 ActivityResponse, max 600) and three mastery dimensions on VocabularyProgress. `MIGRATIONS[2]` sets them empty/false.
@@ -143,3 +143,23 @@ A stage is completed only through `completeIfReady` in the store, which records 
 - Screen `speaking` (18 screens) is gated by the new gate kind `completed` (Interact done), error `STAGE_NOT_DONE`.
 - XP, stage completion and the speaking score never read each other: evidence gives no XP and completes no stage; the rubric is only in the teacher store.
 
+## Two-phone pairing (Phase 09)
+
+```
+Phone A (host)                 Supabase (Singapore)                    Phone B (guest)
+signInAnonymously ──────────▶ Auth (anonymous user, no email)  ◀────── signInAnonymously
+POST pair {create, ids} ────▶ Edge Function `pair` (JWT checked)
+                               ├─ zod-validates the request (≤ 2 KB)
+                               ├─ runs src/pair/realtime/server.ts rules
+                               ├─ pair_rooms (full state; RLS on, no client access)
+                               └─ pair_views (one row per player, redacted)
+Realtime postgres_changes ◀── pair_views (RLS: own row only) ──────▶ Realtime postgres_changes
+```
+
+- `pair/realtime/protocol.ts`: zod schemas for requests (`create`, `join`, `join-link`, `act`, `resume`, `leave`) and actions (`ready`, `hint`, `spoken`, `confirm`, `reveal`, `swap`), the view and the error codes.
+- `pair/realtime/server.ts`: pure room rules behind a `RoomRepo` interface. It creates rooms (code and token hashed), joins (own-room, full, expired, locked), checks turn ownership, applies the mission reducer, closes rooms (expired / join-timeout / idle / left / completed) and writes each player's redacted view. Optimistic concurrency: every action names the version it saw; a stale one is refused (`STALE`) with the latest view.
+- `supabase/functions/pair/index.ts`: Deno wrapper. It authenticates the JWT, limits the body, implements `RoomRepo` on Postgres with the service-role key from the function's environment, and never logs bodies. `npm run build:edge` bundles it (zod and supabase-js stay `npm:` imports).
+- `supabase/migrations/20261215120000_pair_rooms.sql`: tables, RLS, Realtime publication and `pair_housekeeping()` on pg_cron every 5 minutes.
+- `pair/realtime/adapter.ts`: `RealtimePairAdapter` (lazy transport; any failure becomes `OFFLINE`), join-link helpers. `config.ts` picks the transport from build variables; `supabase.ts` is the real one, `httpTest.ts` the E2E one; `memory.ts` is the unit-test backend.
+- Store: `pair.link` (schema v7: room id, this phone's player, status, closed reason, version, expiry, ready flags). Mission actions go to the server when a link exists. `applyView` accepts only newer versions and records evidence from the difference. Reconnection: Realtime status, `online`, `visibilitychange` and app start call `resume`.
+- UI: `screens/interact/RemoteInteract.tsx` (two-phone choice, host code + QR, per-phone briefing with Ready, waiting panels while the partner speaks or chooses, connection banner, closed room) reusing `Board`, `RoundDone` and `MissionComplete` with a `me` prop. `QrCode.tsx` draws the QR as SVG squares.

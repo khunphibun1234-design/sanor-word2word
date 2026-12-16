@@ -60,7 +60,8 @@ export function checkChoices(c: PersonalChoices): ChoiceError[] {
 
 /** The Customer's private mission card (spec §4.5). No prices and no stock status. */
 export interface CustomerCard {
-  source: 'personal' | 'default';
+  /** 'hidden': a placeholder for the partner's private card on a two-device view (Phase 09); it holds no real facts. */
+  source: 'personal' | 'default' | 'hidden';
   cardName: string | null;
   budget: number;
   noSpicy: boolean;
@@ -83,3 +84,6 @@ export function personalSentences(c: PersonalChoices): string[] {
   const drink = menuItem(c.drinkId)!.name.toLowerCase();
   return [`I’d like ${meal}, please.`, `Can I have ${drink}?`];
 }
+
+/** Stands in for a card this device must not see (spec §8.3 role privacy). Never rendered: a device only renders its own role's card. */
+export const HIDDEN_CARD: CustomerCard = { source: 'hidden', cardName: null, budget: 0, noSpicy: false, firstChoiceMealId: FIRST_CHOICE, backupMealId: null, drinkId: 'bottled-water', foodNote: null };

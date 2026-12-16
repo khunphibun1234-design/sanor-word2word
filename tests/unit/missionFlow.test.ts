@@ -150,6 +150,6 @@ describe('Schema v3 → v4 migration', () => {
     if (r.kind !== 'loaded') throw new Error();
     expect(r.state.cycle.current).toBe('personalise');
     expect(r.state.personalise).toEqual({ choices: null, cardGeneratedAt: null });
-    expect(r.state.pair).toEqual({ room: null, mission: null });
+    expect(r.state.pair).toEqual({ room: null, mission: null, link: null });
   });
 });

@@ -2,6 +2,37 @@
 
 Every row records what was actually run. "Emulated" means Chromium with a phone-sized viewport, touch and a mobile user agent. **It is not a real device.**
 
+## Phase 09 (build 0.9.0, content map01-c0.2 + two-phone pairing, 2026-12-16)
+
+Environment: as Phase 08. **This build machine cannot reach the Supabase project** (the network change was declined), so **no live two-phone test against the deployed backend was run**. The two-browser tests use a local test server running the same room rules as the deployed Edge Function. The game is **not deployed to the web**, so **no real phones were used**. All "phones" are emulated Chromium contexts.
+
+| Check | Command | Result |
+|---|---|---|
+| Type check (strict) | `npm run typecheck` (`tsc -b`) | Pass, 0 errors |
+| Unit + integration | `npm test` | **265 passed, 0 failed** (30 files; new: `realtime.test.ts` 14, `pairFlow.test.ts` 7) |
+| E2E, one phone (6 emulated viewports) | `npm run e2e` | **450 passed, 30 skipped, 0 failed** (7.7 min) |
+| E2E, two phones (2 browser contexts, local test server) | `npm run e2e:pair` | **4 passed, 0 failed**: full two-round mission on two phones with role privacy and axe (host waiting/QR, guest briefing, speaker board, listener waiting, complete); invalid codes + QR-link join; connection loss + catch-up + reload resume; expired room on both phones + one-phone fallback |
+| Production build without backend variables | `npm run build` | No `supabase` or test-transport chunk; precache 23 entries (1,735 KiB). Two-phone option hidden |
+| Build with backend variables (placeholder values) | `vite build` with `VITE_SUPABASE_*` | `supabase` chunk 220.5 kB (57.5 kB gzip), loaded only when two phones are chosen; `qrcode` chunk 20.7 kB; no secret key text; no test code |
+| Edge Function bundle | `npm run build:edge` | 22.8 kB; imports only `npm:@supabase/supabase-js@2` and `npm:zod@4.6.7`; no key material. Rebuilt after the app changes: identical SHA-256 to the deployed source |
+| Migration on the real project | Supabase MCP `apply_migration` | Applied. Tables `pair_rooms`, `pair_views`, `pair_join_failures`; RLS on all three; Realtime publication on `pair_views`; cron `pair-housekeeping` `*/5 * * * *` active |
+| Edge Function deploy | Supabase MCP `deploy_edge_function` | `pair` version 1, ACTIVE, JWT verification on |
+| RLS and housekeeping on the real database | SQL in a rolled-back transaction (2 test users, 1 room) | Player 1 reads only row `p1`; player 2 only `p2`; signed-out (`anon`) reads none; apps have no select/insert/update on `pair_rooms` / `pair_join_failures`; an idle room (20 min) is closed by `pair_housekeeping()` as `closed/idle` and both views show `closed` |
+| Security advisor | Supabase `get_advisors security` | INFO "RLS enabled, no policy" on `pair_rooms` and `pair_join_failures` (intended: only the Edge Function's service role uses them). WARN "anonymous access" on `pair_views` (intended: anonymous players read their own row) and on `cron.job` / `cron.job_run_details` (pg_cron's own tables) |
+| Live HTTP call to the deployed function | — | **Not run** (no network path from this machine) |
+
+### Defects found and fixed during Phase 09
+
+- An unconfigured build still contained the Supabase and test-transport chunks (reading `import.meta.env` through a variable stops Vite from removing them). Fixed by reading each variable directly; verified in the build output.
+- The host's own Customer card showed no card name on two phones (the server never receives it). Fixed: added back on the host's screen only.
+- Test mistakes, not app defects: the listener's expected answer was first taken from the Vendor's hidden copy of the card; the reload test reused a helper that made a new learner.
+
+### Known open items (Phase 09)
+
+- Live end-to-end test with the deployed backend and two **real** phones (needs the game hosted somewhere, and a machine that can reach the project).
+- Free plan: the project pauses after 7 days without activity; 200 concurrent Realtime connections (about 100 pairs at once).
+- No teacher view of live rooms (deliberately not built: no room list).
+
 ## Phase 08 (build 0.8.0, content map01-c0.2 + speaking evidence, 2026-12-15)
 
 Environment: as Phase 07. All "phones" are emulated. Recording was tested only with **Chromium's fake microphone** (`--use-fake-device-for-media-stream`): no real voice was recorded, and **iOS Safari's MediaRecorder was not tested**. **No real teacher has used the dashboard and no real learner has been scored.** The rubric scores in the tests are test inputs, not results.

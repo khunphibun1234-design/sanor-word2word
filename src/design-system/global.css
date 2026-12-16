@@ -2521,3 +2521,45 @@ dialog.sheet-dialog::backdrop {
 .report-page .card {
   min-width: 0;
 }
+
+/* Phase 09: two-phone pairing */
+.qr {
+  display: block;
+  width: min(220px, 70vw);
+  aspect-ratio: 1;
+  margin: var(--s3) auto;
+  border-radius: var(--radius);
+  border: 1px solid var(--control-line);
+  background: #fff;
+}
+.qr-loading {
+  background: var(--mint);
+}
+.mode-choice {
+  display: grid;
+  gap: var(--s3);
+  margin-top: var(--s4);
+}
+.mode-choice h2 {
+  font-size: var(--fs-md);
+  margin: 0;
+}
+.link-banner {
+  margin: 0 0 var(--s3);
+  padding: var(--s3);
+  border-radius: var(--radius);
+  background: #fdeedd;
+  color: var(--orange-ink);
+  border: 1px solid var(--orange);
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+  align-items: center;
+  justify-content: space-between;
+}
+.waiting-partner {
+  padding: var(--s4);
+  border-radius: var(--radius);
+  background: var(--mint);
+  color: var(--ink);
+}

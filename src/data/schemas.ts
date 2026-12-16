@@ -13,8 +13,8 @@ import { WORD_IDS } from '../missions/map01-canteen/content';
 import { TRANSACTION_FAILURES } from '../learning/mission/transaction';
 import { CONSENT_STATUSES, EVIDENCE_MODES, MAX_EVIDENCE, PEER_CHECK_IDS, type PeerCheckId } from '../assessment/speakingEvidence';
 
-/** v2 (Phase 04): adds `encounter` and `vocabulary`. v3 (Phase 05): adds `retrieve`, `build`, `responses` and mastery dimensions. v4 (Phase 06): adds `personalise` and `pair`. */
-export const SCHEMA_VERSION = 6;
+/** v2 (Phase 04): adds `encounter` and `vocabulary`. v3 (Phase 05): adds `retrieve`, `build`, `responses` and mastery dimensions. v4 (Phase 06): adds `personalise` and `pair`. v5/v6: transfer, review, speaking. v7 (Phase 09): adds `pair.link` (two-device room). */
+export const SCHEMA_VERSION = 7;
 
 const isoDate = z.iso.datetime();
 
@@ -171,9 +171,9 @@ export const personalChoicesSchema = z.object({
 export const personaliseStateSchema = z.object({ choices: personalChoicesSchema.nullable(), cardGeneratedAt: isoDate.nullable() });
 
 const customerCardSchema = z.object({
-  source: z.enum(['personal', 'default']),
+  source: z.enum(['personal', 'default', 'hidden']),
   cardName: cardTextSchema,
-  budget: z.number().int().positive(),
+  budget: z.number().int().nonnegative(),
   noSpicy: z.boolean(),
   firstChoiceMealId: mealIdSchema,
   backupMealId: mealIdSchema.nullable(),
@@ -221,7 +221,21 @@ export const pairRoomSchema = z.object({
   joinFailures: z.number().int().min(0),
   lockedUntil: isoDate.nullable(),
 });
-export const pairStateSchema = z.object({ room: pairRoomSchema.nullable(), mission: missionStateSchema.nullable() });
+/**
+ * Phase 09: this device's link to a server-owned two-device room. No code, no
+ * join token and no partner data: only the room id, this device's player slot
+ * and the last view version (the code and token stay in memory only).
+ */
+export const pairLinkSchema = z.object({
+  roomId: z.uuid(),
+  me: playerSchema,
+  status: z.enum(['open', 'paired', 'closed']),
+  closedReason: z.enum(['expired', 'join-timeout', 'idle', 'left', 'completed']).nullable(),
+  version: z.number().int().min(0),
+  expiresAt: isoDate,
+  ready: z.object({ p1: z.boolean(), p2: z.boolean() }),
+});
+export const pairStateSchema = z.object({ room: pairRoomSchema.nullable(), mission: missionStateSchema.nullable(), link: pairLinkSchema.nullable() });
 
 /** Stage 7 Transfer (Phase 07). Choices are ids and numbers only. */
 const transferFunctionSchema = z.enum(TRANSFER_FUNCTIONS);

@@ -10,6 +10,7 @@ import * as B from '../../src/learning/build/builder';
 import * as M from '../../src/learning/mission/mission';
 import { turn } from '../../src/missions/map01-canteen/interaction';
 import type { BuildTask } from '../../src/missions/map01-canteen/practice';
+import type { RealtimePairAdapter } from '../../src/pair/realtime/adapter';
 
 export class MemoryStore implements KeyValueStore {
   map = new Map<string, string>();
@@ -23,8 +24,8 @@ export const named = (s: MemoryStore, n: string) => events(s).filter((e) => e.ev
 export const tts = { mode: 'tts' as const, voiceLang: 'en-GB' };
 
 /** A learner who finished Stages 1–4. */
-export function atPersonalise(storage = new MemoryStore()) {
-  const app = createAppStore(storage);
+export function atPersonalise(storage = new MemoryStore(), remote?: RealtimePairAdapter) {
+  const app = remote ? createAppStore(storage, undefined, remote) : createAppStore(storage);
   const s = app.getState();
   s.start('');
   s.createLearner({ displayName: 'Ploy', languageLevel: 'A2' });
