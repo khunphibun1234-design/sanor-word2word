@@ -86,7 +86,7 @@ test.describe('Stage 1 Encounter', () => {
     expect((await saved(page)).vocabulary).toEqual({});
     // §14 envelope and no personal data.
     for (const e of ev) {
-      expect(e.contentVersion).toBe('map01-c0.2');
+      expect(e.contentVersion).toBe('map01-c0.3');
       expect(JSON.stringify(e)).not.toContain('Ploy');
     }
   });

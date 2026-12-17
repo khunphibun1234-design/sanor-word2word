@@ -98,7 +98,7 @@ export function talkCard(d: TransferDetails): TalkStep[] {
   const soldOut = d.soldOut === NOTHING_SOLD_OUT ? null : itemOption(d.soldOut)!;
   const steps: TalkStep[] = [{ fn: 'greet', goal: 'Greet your partner and ask to see the menu.', goalTh: 'ทักทายและขอดูรายการอาหาร', you: 'Hello! Can I see the menu?', partner: 'Hello! Here you are.', words: ['W01'] }];
   if (soldOut)
-    steps.push({ fn: 'ask-first', goal: `Ask for ${soldOut.phrase}. Your partner says it is sold out.`, goalTh: 'ถามหาของที่หมด แล้วคู่ของคุณบอกว่าหมด', you: `Do you have ${soldOut.phrase}?`, partner: `Sorry, ${soldOut.phrase} is sold out.`, words: optionWords(soldOut) });
+    steps.push({ fn: 'ask-first', goal: `Ask for ${soldOut.phrase}. Your partner says it is sold out.`, goalTh: 'ถามหาของที่หมด แล้วคู่ของคุณบอกว่าหมด', you: `Do you have ${soldOut.phrase}?`, partner: soldOut.soldOutLine ?? `Sorry, ${soldOut.phrase} is sold out.`, words: optionWords(soldOut) });
   steps.push(
     { fn: 'order-food', goal: `Order ${food.phrase}.`, goalTh: 'สั่งอาหารของคุณ', you: `I’d like ${food.phrase}, please.`, partner: 'OK.', words: optionWords(food) },
     { fn: 'ask-detail', goal: 'Ask if it is spicy.', goalTh: 'ถามว่าเผ็ดไหม', you: 'Is it spicy?', partner: food.spicy ? 'Yes, it is.' : 'No, it isn’t.', words: ['W06'] },

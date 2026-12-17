@@ -2,6 +2,114 @@
 
 Every row records what was actually run. "Emulated" means Chromium with a phone-sized viewport, touch and a mobile user agent. **It is not a real device.**
 
+## Phase 10: Final QA (build 0.10.0, content map01-c0.3, 2026-12-17)
+
+Environment: Linux build container, Node 22, Playwright 1.63 with its bundled Chromium (6 projects: `desktop-chromium` 1280×800, `iphone-se-emu` 375×667, `iphone-15-emu` 393×852, `small-320-emu` 320×640, `pixel-7-emu` 412×915, `landscape-phone-emu` 844×390). **Every "phone" is emulated Chromium, not a real device, and never WebKit/Safari.** The live site (GitHub Pages) was reachable from this container in Phase 10; the Supabase project was not.
+
+### Automated checks
+
+| Check | Command | Result |
+|---|---|---|
+| Type check (strict) | `npm run typecheck` | Pass, 0 errors |
+| Unit + integration | `npm test` | **265 passed, 0 failed** (30 files; `transfer.test.ts` gained sold-out-line checks) |
+| E2E, one device (6 emulated projects) | `npm run e2e` | **456 passed, 30 skipped, 0 failed** (9.2 min; +6 = the new journey test on each project). The 30 skips are on purpose: some tests run on 1–3 projects only (axe, keyboard path, audio fallback), and some scene tests skip when a viewport has no single marker or cluster to tap (same as Phase 09) |
+| E2E, two browsers (local test server with the server rules) | `npm run e2e:pair` | **4 passed, 0 failed** |
+| **§20.3 scenario 1: full journey through the UI, nothing seeded** (new `journey.spec.ts`) | `npx playwright test tests/e2e/journey.spec.ts` | **6 of 6 projects pass**: Encounter → Notice (10 cards) → Retrieve (15/15) → Build (6) → Personalise → Interact (both rounds, roles swapped; 35/15 and 30/20 baht) → Transfer → Summary → Report ("Speaking not assessed"); reload keeps progress; zero requests to other origins; free text, card name and pair code absent from events; no console errors |
+| Tap targets on every journey screen + Speaking evidence + Teacher Dashboard (new check in `journey.spec.ts`) | as above | Found 3 controls under 44×44 px (skip link 42 px; "Change" 24 px; dashboard text buttons 24–26 px). **Fixed**; now 0 issues on all 6 projects |
+| Same journey against the **live site** (deployed build 0.9.0) | `E2E_BASE_URL=https://khunphibun1234-design.github.io/sanor-word2word/ E2E_ROOT=./ npx playwright test tests/e2e/journey.spec.ts` on desktop, iPhone 15 and Pixel 7 projects | Whole journey passes on the live site, including **zero requests to other origins and no console errors**; fails only the new tap-target check, on exactly the 3 controls fixed in this branch (fix goes live when this branch is merged to `main`) |
+| Live site basics | Playwright script | HTTP 200, title "Welcome · SANOR WORD2WORLD", service worker scope `/sanor-word2word/`, no errors |
+| Content sweep + calculations | string extraction script + independent price table | 698 strings read; 4 defects fixed (`CONTENT-AUDIT.md` §4f); all 18 total/change values correct |
+| Secrets in the production bundle (built exactly like the deploy workflow) | `grep` for `sb_secret_`, `service_role`, JWTs (`eyJhbGciOi`), private keys | None. The only hit for `sb_secret_` is the supabase-js library's key-prefix check. The publishable key is present (public by design) |
+| Secrets in git history | `git log -p` scan for the same patterns and `.env` files | None in 17 commits (all branches); no `.env` file ever committed |
+| Broken links/assets | script over `index.html`, `manifest.webmanifest` and the service-worker precache list of the production build | 8 references + 19 precache entries, **0 missing**; manifest scope and start URL `/sanor-word2word/` |
+| No public matchmaking | read `protocol.ts` and the Edge Function | Operations are only `create`, `join` (private code), `join-link` (QR token), `act`, `resume`, `leave`. No list, search or discovery operation exists |
+| No automatic recording upload | code search + `speaking.spec.ts` network check | Recordings go only to IndexedDB on the device; the recording test records every request and finds none leaving the app |
+| Edge Function unchanged | `npm run build:edge`, SHA-256 before/after | Identical (`fbdf25f0…`): Phase 10 changes nothing on the server, so no redeploy |
+
+### §20.3 end-to-end scenarios
+
+| # | Scenario | Where | Status |
+|---|---|---|---|
+| 1 | New learner completes the happy path | `journey.spec.ts` (new) | Pass, 6 projects |
+| 2 | Wrong retrieval answer, feedback, retry | `practice.spec.ts` "answers stay hidden until commitment; feedback ladder…" | Pass |
+| 3 | Each hint level | `practice.spec.ts` (Build L1–L2 and pattern study), `interact.spec.ts` "four-level hints…" (L0–L3, show the answer after 3 misses) | Pass |
+| 4 | Sold-out noodles → non-spicy chicken and rice | `interact.spec.ts` "§20.3 scenarios 4-6" | Pass |
+| 5 | Customer role alone cannot finish | same test | Pass |
+| 6 | Vendor: 30-baht total, 20-baht change | same test; `journey.spec.ts` | Pass |
+| 7 | Connection drops; local progress remains | `interact.spec.ts` "scenario 7: offline reload…", `navigation.spec.ts` "works offline…", `e2e-pair` connection-loss test | Pass |
+| 8 | Accessible object list (no 3D) | `no-webgl.spec.ts`, `scene.spec.ts` | Pass |
+| 9 | Refuses recording, still completes | `speaking.spec.ts` "§20.3 scenario 9…" | Pass |
+| 10 | iPhone Safari audio starts after a gesture | `audio.test.ts` (play only from a tap; fake speech engine) | **Partial: not tested on Safari.** Playwright's WebKit is not installed here and no iPhone was available |
+| 11 | Print/Save report on one page | `speaking.spec.ts` (print emulation), `teacher.spec.ts` | Pass in Chromium print emulation; paper and Safari not tested |
+| 12 | Returning learner sees the review queue | `transfer.spec.ts` "§20.3 scenario 12…" | Pass |
+
+### §20.4 manual device matrix (actual status)
+
+| Device / browser | Orientation | Build | Result | Evidence |
+|---|---|---|---|---|
+| Recent iPhone, Safari | — | — | **NOT TESTED** | No device available to the developer |
+| Older/smaller iPhone, Safari | — | — | **NOT TESTED** | No device available |
+| Android phone, Chrome | — | — | **NOT TESTED** | No device available |
+| Desktop Chrome | — | — | **NOT TESTED as a real browser.** Closest evidence: Playwright Chromium 1280×800 (headless), full suite pass, live-site journey pass | this table's automated rows |
+| Desktop Safari or Firefox | — | — | **NOT TESTED** | Not installed in the build container |
+| Emulated phones (Chromium, 6 projects) | portrait + one landscape project | 0.10.0 | Pass | automated rows above |
+
+**Manual checklist for the owner** (live site, about 20 minutes per phone). Please note the phone model, iOS/Android version, browser, orientation and pass/fail for each line:
+
+1. Open the site; the splash and the 3D canteen appear (no blank screen). Rotate the phone: nothing is cut off.
+2. Drag to look around; pinch to zoom; tap a marker; open "Object list".
+3. Open a word card and tap the sound button: you hear the word (first tap after opening the page). Note whether it says "British English" or names another voice.
+4. Check that buttons at the bottom are not hidden behind the home bar (iPhone) and the top bar is below the notch.
+5. Play Stage 1–6 on one phone with a partner; hide-and-handoff hides the cards.
+6. Optional: "Play on two phones" with a second phone (code and QR).
+7. Close the browser completely, open the site again: progress is still there.
+8. Turn on aeroplane mode, reload: the game still opens (after the first visit).
+9. Learning Report → Print / Save as PDF: one readable page.
+
+### Defects found and fixed during Phase 10
+
+- Touch targets under 44×44 px: skip link (42 px), inline text buttons (`.link-btn`: "Change", "Erase all teacher data", learner rows, recording delete/confirm) at 24–26 px. Fixed in `global.css`.
+- Content: *Sorry, a sandwich is sold out.* → *Sorry, the sandwiches are sold out.*; B06 *hot food* → *spicy food*; "letter by letter" → "one letter or number at a time"; straight quotes in a teacher flag. See `CONTENT-AUDIT.md` §4f.
+- Test tooling: `playwright.config.ts` can now run the specs against a deployed site (`E2E_BASE_URL`); `journey.spec.ts` treats any origin other than the app's own as outbound.
+
+### §21 acceptance criteria
+
+| Criterion | Status | Evidence |
+|---|---|---|
+| All ten words have meaning, audio and contextual examples | Pass (audio = device speech engine; recorded clips not yet made) | `content.test.ts`, `vocabulary.spec.ts` |
+| Retrieval hides full answers until commitment | Pass | `practice.spec.ts` (no `data-correct`/`data-answer` before Check) |
+| At least three sentence-building tasks work | Pass (6) | `practice.spec.ts`, `journey.spec.ts` |
+| Personalisation changes mission language | Pass | `interact.spec.ts`, `journey.spec.ts` (orange juice → 35/15 in round 1) |
+| Information gap is genuine | Pass | Customer card has no prices or stock; Vendor card has no customer needs (`mission.test.ts`, `interact.spec.ts`, two-phone redacted views in `realtime.test.ts`) |
+| Both players initiate and respond | Pass | `speaking_turn_marked` speakers p1 and p2 (`interact.spec.ts`) |
+| Both roles are mandatory | Pass | scenario 5 |
+| Transfer changes at least two details | Pass | `transfer.test.ts`, `transfer.spec.ts` |
+| Can-do reflection is stored | Pass | `transfer.spec.ts` (survives reload) |
+| Scene loads without a blank screen | Pass (emulated) | `scene.spec.ts`, live-site check |
+| Camera controls work by touch | Pass (emulated touch only) | `scene.spec.ts` |
+| Interactive targets are easy to select | Pass (≥ 44×44 px everywhere, Phase 10) | `responsive.spec.ts`, `journey.spec.ts` |
+| Overlapping markers are handled | Pass | `markerLayout.test.ts`, `scene.spec.ts` (clusters) |
+| Accessible object list works | Pass | `no-webgl.spec.ts` |
+| Mobile controls remain visible above safe areas | Pass in emulation (insets are 0 in Chromium); **real notch/home-bar not verified** | `env(safe-area-inset-*)` + `viewport-fit=cover`; `responsive.spec.ts` |
+| Core flow does not depend on hover | Pass | the whole journey is driven by clicks/taps and keyboard (`a11y.spec.ts`) |
+| Local pass-and-play works without network | Pass | `interact.spec.ts` scenario 7, `navigation.spec.ts` offline |
+| Private role data hidden during handoff | Pass | `interact.spec.ts` "private cards…" |
+| Pair code/QR contains no personal data | Pass | code = 6 random characters; QR = room id + random token (`pairRoom.test.ts`, `realtime.test.ts`) |
+| No public matchmaking exists | Pass | protocol operations listed above |
+| Mission cannot pass with only one completed role | Pass | scenario 5 |
+| First and latest attempts are separate | Pass | `retrieval.test.ts`, `practice.spec.ts` |
+| Hints are recorded | Pass | `hint_requested` events (`practice.spec.ts`, `interact.spec.ts`) |
+| Speaking assessment is separate from XP | Pass | `speakingFlow.test.ts`, `teacher.spec.ts` |
+| Report clearly labels unassessed speaking | Pass | `speaking.spec.ts`, `journey.spec.ts` |
+| Progress survives reload | Pass | `navigation.spec.ts`, `journey.spec.ts` |
+| Data export is readable | Pass | JSON learner file + CSV (`teacher.spec.ts`, `speakingFlow.test.ts`) |
+| Type checking passes | Pass | |
+| Automated tests pass | Pass (265 unit/integration, 456 E2E + 30 skipped, 4 two-browser; 0 failed) | |
+| No critical console errors | Pass | `watchErrors` in `journey.spec.ts` (local and live) |
+| No broken links/assets | Pass | asset check above |
+| No secret values committed | Pass | scans above |
+| Documentation matches the implemented version | Pass | README, ARCHITECTURE, DELIVERABLES, ALIGNMENT-MATRIX, CONTENT-AUDIT, PRIVACY, KNOWN-LIMITATIONS updated to 0.10.0 |
+
 ## Phase 09 (build 0.9.0, content map01-c0.2 + two-phone pairing, 2026-12-16)
 
 Environment: as Phase 08. **This build machine cannot reach the Supabase project** (the network change was declined), so **no live two-phone test against the deployed backend was run**. The two-browser tests use a local test server running the same room rules as the deployed Edge Function. The game is **not deployed to the web**, so **no real phones were used**. All "phones" are emulated Chromium contexts.

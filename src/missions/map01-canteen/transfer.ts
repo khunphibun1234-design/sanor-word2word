@@ -21,7 +21,7 @@ export const PARTNERS = z.array(partnerSchema).length(6).parse([
 ]);
 export const partner = (id: PartnerType) => PARTNERS.find((p) => p.id === id)!;
 
-const optionSchema = z.object({ id: z.string().regex(/^[a-z0-9-]+$/), label: z.string(), phrase: z.string(), words: z.array(z.string()), spicy: z.boolean().default(false) });
+const optionSchema = z.object({ id: z.string().regex(/^[a-z0-9-]+$/), label: z.string(), phrase: z.string(), soldOutLine: z.string().optional(), words: z.array(z.string()), spicy: z.boolean().default(false) });
 export type DetailOption = z.infer<typeof optionSchema>;
 
 /** Places. `school-canteen` is the Map 01 place. */
@@ -42,7 +42,7 @@ export const FOODS = z.array(optionSchema).parse([
   { id: 'fried-rice', label: 'Fried rice', phrase: 'fried rice', words: ['W02'] },
   { id: 'fried-chicken', label: 'Fried chicken', phrase: 'fried chicken', words: ['W05'] },
   { id: 'papaya-salad', label: 'Papaya salad', phrase: 'papaya salad', words: [], spicy: true },
-  { id: 'sandwich', label: 'Sandwich', phrase: 'a sandwich', words: [] },
+  { id: 'sandwich', label: 'Sandwich', phrase: 'a sandwich', soldOutLine: 'Sorry, the sandwiches are sold out.', words: [] },
   { id: 'mango-sticky-rice', label: 'Mango sticky rice', phrase: 'mango sticky rice', words: ['W02'] },
 ]);
 

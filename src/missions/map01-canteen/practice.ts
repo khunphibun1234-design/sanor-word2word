@@ -141,7 +141,7 @@ const RAW = {
     },
     {
       id: 'B06', kind: 'frame', patternId: 'P06', goal: 'detail-question',
-      situation: 'You do not want hot food. Check the curry before you buy it.', situationTh: 'ไม่อยากกินเผ็ด ถามเรื่องแกงก่อนซื้อ',
+      situation: 'You cannot eat spicy food. Check the curry before you buy it.', situationTh: 'ไม่อยากกินเผ็ด ถามเรื่องแกงก่อนซื้อ',
       model: 'Is it spicy?', wordIds: ['W06'], keywords: ['Is', 'spicy'],
       options: ['P05', 'P06', 'P01', 'P04'],
     },

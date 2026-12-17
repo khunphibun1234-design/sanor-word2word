@@ -72,7 +72,7 @@ export const contentSchema = z
 export type Map01Content = z.infer<typeof contentSchema>;
 
 const RAW = {
-  contentVersion: 'map01-c0.2',
+  contentVersion: 'map01-c0.3',
   budgetBaht: 50,
   words: [
     { id: 'W01', en: 'menu', th: 'รายการอาหาร', pos: 'noun', syllables: ['men', 'u'], stress: 0, example: 'Can I see the menu?', exampleTh: 'ขอดูรายการอาหารได้ไหม', sceneObjectId: 'menu-board', audioKey: 'w01-menu', clue: 'A big board shows all the food you can buy today.' },

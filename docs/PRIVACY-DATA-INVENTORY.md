@@ -1,6 +1,6 @@
 # Privacy and data inventory (spec §17)
 
-State at Phase 09 (build 0.9.0). **Everything listed here stays on the device where it was made, except the two-phone room data in the server section below**, which is sent only when learners choose to play on two phones. The app has no account and no analytics service; nothing else is uploaded. A report file leaves the device only when the learner saves it and hands it to the teacher themselves.
+State at Phase 10 (build 0.10.0; unchanged since Phase 09 except that the game is now hosted on GitHub Pages). **Everything listed here stays on the device where it was made, except the two-phone room data in the server section below**, which is sent only when learners choose to play on two phones. The app has no account and no analytics service; nothing else is uploaded. A report file leaves the device only when the learner saves it and hands it to the teacher themselves.
 Audio is recorded only if the learner chooses the optional recording and says Yes to the consent box; recordings stay on the device and are never uploaded. There is no public matchmaking, stranger discovery, public chat, public profile or location. Pairing is a private code (or QR link) between two people who are together (`Trusted Friend/Partner`), on one phone or on two phones.
 
 Storage: browser `localStorage` on the device, keys `sanor-word2world:state` (progress), `sanor-word2world:events` (evidence log, max 3,000, oldest dropped) and, only after unreadable data was found, `sanor-word2world:state-backup`.
@@ -76,3 +76,9 @@ School procedure (spec §17): the app cannot check whether a school or guardian 
 - Unit `realtime.test.ts` / `pairFlow.test.ts`: only hashes of code and token are stored on the server; every view a phone receives hides the partner's card; card name and note never reach the server or the partner's phone; the code and token are never stored on either phone.
 - E2E `tests/e2e-pair/pair.spec.ts` (two browser contexts): the guest page never contains the host's card name or note; neither phone stores the code; the join link leaves the address bar at once.
 - Database check (2026-12-16, in a rolled-back transaction on the real project): each signed-in player reads only its own `pair_views` row; an anonymous (signed-out) request reads none; apps have no privileges on `pair_rooms` and `pair_join_failures`.
+
+## Hosting (added in Phase 10)
+
+- The game files are served by **GitHub Pages**. As with any website, the host receives standard request data (IP address, browser user agent, time) in its own logs, under GitHub's privacy statement. The app sends nothing else to GitHub: no learner ID, name, progress or events.
+- The app contains **no analytics, advertising or tracking scripts**. In one-phone play it makes no network requests outside its own site (checked in `tests/e2e/journey.spec.ts`: the whole Map 01 journey makes zero requests to other hosts).
+- The Supabase publishable key in the build is public by design (it only allows what RLS and the Edge Function permit). No secret key is in the repository or the build (Phase 10 scan of the production bundle and the git history).

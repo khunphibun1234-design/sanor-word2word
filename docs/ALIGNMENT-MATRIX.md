@@ -1,6 +1,6 @@
 # Game – Lesson – Assessment – Evidence alignment (spec §14)
 
-Drafted progressively. **Status** says what exists in code today. A row marked *planned* is a design, not a working feature.
+**Final version for the Map 01 vertical slice: build 0.10.0, content `map01-c0.3`, 2026-12-17 (Phase 10).** Built up phase by phase; every row is now implemented. **Status** says what exists in code. The second table lists the automated tests that check each row. "Implemented" does not mean validated with learners: no classroom or research data exists (see `KNOWN-LIMITATIONS.md`).
 
 | Learning objective | Game mechanic | Event / evidence | Assessment | Report field | Status |
 |---|---|---|---|---|---|
@@ -16,3 +16,18 @@ Drafted progressively. **Status** says what exists in code today. A row marked *
 | **Speaking performance** (spec §12): the Lunch Mission conversation | After Interact: teacher observes, partner uses a 4-item checklist, or the learner records (optional; switched on per device by the teacher, then the learner’s own Yes; ≤ 60 s, on device only) | `recording_consent_changed`, `speaking_evidence_added` (`mode`, `consentStatus`, `durationSeconds`, `peerChecks`, `selfConfirmed`, `stored`), `speaking_evidence_deleted` (`reason`), `learning_report_exported`; SpeakingEvidence in state | **Teacher rubric** (Teacher Dashboard): Pronunciation, Vocabulary, Interaction, Task achievement, 1–4 each = /16; first and latest attempt; basis (observed live / recording / peer checklist); criterion ≥ 11 with Interaction ≥ 2 and Task ≥ 2 (project specification). Peer checks and self-report are **evidence, not a score**; XP and mission completion are never a speaking score | Learning Report and dashboard: evidence modes, recording status, rubric table (first/latest), or **"Speaking not assessed"** | **Implemented (Phase 08)**; descriptors need expert review |
 
 Rules kept in every row: XP/stars are motivation only (spec §11). Accessibility support (list mode, transcripts, slow audio, reading instead of listening) is never penalised. No personal data or free text appears in any event payload (enforced by `payloadSchema`).
+
+## Verified by (automated tests, Phase 10 run)
+
+| Row | Unit / integration (Vitest, `tests/unit/`) | End-to-end (Playwright, 6 emulated viewports) |
+|---|---|---|
+| Encounter (prior knowledge) | `encounterNotice`, `learningFlow`, `evidence` | `vocabulary.spec.ts`, `journey.spec.ts` (scenario 1) |
+| Notice (form, meaning, sound, use) | `content`, `audio`, `encounterNotice` | `vocabulary.spec.ts` (incl. no-audio and muted paths), `journey.spec.ts` |
+| Retrieve | `retrieval`, `practice`, `practiceFlow` | `practice.spec.ts` (scenario 2: wrong answer, feedback, retry), `journey.spec.ts` |
+| Sentence construction | `builder`, `practiceFlow` | `practice.spec.ts` (Build hint ladder), `interact.spec.ts` (scenario 3: four hint levels in the mission), `journey.spec.ts` |
+| Personalisation | `personalise`, `missionFlow` | `interact.spec.ts` (free text checked, never in events), `journey.spec.ts` |
+| Paired interaction (information gap, both roles) | `mission`, `missionFlow`, `pairRoom`, `realtime`, `pairFlow` | `interact.spec.ts` (scenarios 4, 5, 7; private cards), `tests/e2e-pair/pair.spec.ts` (two browsers), `journey.spec.ts` |
+| Task achievement (total and change) | `mission`, `realtime` (server recomputes totals) + independent price table (Phase 10, `CONTENT-AUDIT.md` §4f) | `interact.spec.ts` (scenario 6: 30 / 20), `journey.spec.ts` (35 / 15 and 30 / 20) |
+| Transfer and reflection | `transfer`, `transferFlow` | `transfer.spec.ts`, `journey.spec.ts` |
+| Retention (spaced review) | `review`, `transferFlow` | `transfer.spec.ts` (scenario 12: review queue on return) |
+| Speaking performance (teacher rubric) | `assessment`, `speakingFlow`, `dashboard` | `speaking.spec.ts` (scenarios 9, 11), `teacher.spec.ts`, `journey.spec.ts` (report says "Speaking not assessed") |

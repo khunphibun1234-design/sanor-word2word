@@ -56,6 +56,14 @@ describe('talk card and evidence', () => {
     const steps = T.talkCard(plan({ food: 'fried-rice', drink: 'iced-tea', budget: 100, soldOut: 'sandwich' }));
     expect(steps.map((s) => s.fn)).toEqual(['greet', 'ask-first', 'order-food', 'ask-detail', 'order-drink', 'ask-price', 'pay-thank']);
     expect(steps.find((s) => s.fn === 'ask-first')!.you).toBe('Do you have a sandwich?');
+    // Phase 10 audit: "Sorry, a sandwich is sold out." is not natural English.
+    expect(steps.find((s) => s.fn === 'ask-first')!.partner).toBe('Sorry, the sandwiches are sold out.');
+    expect(T.talkCard(plan({ food: 'fried-rice', soldOut: 'noodle-soup' })).find((s) => s.fn === 'ask-first')!.partner).toBe('Sorry, noodle soup is sold out.');
+    // Every sold-out line avoids an indefinite article before "is sold out".
+    for (const f of FOODS) {
+      const ask = T.talkCard(plan({ food: f.id === 'fried-rice' ? 'chicken-rice' : 'fried-rice', soldOut: f.id })).find((s) => s.fn === 'ask-first');
+      if (ask) expect(ask.partner, f.id).not.toMatch(/\ban? \w+ is sold out/);
+    }
     expect(steps.find((s) => s.fn === 'order-food')!.you).toBe('I’d like fried rice, please.');
     expect(steps.find((s) => s.fn === 'ask-price')!.you).toBe('How much is it? Is 100 baht enough?');
     expect(T.talkCard(plan({ soldOut: 'nothing' })).map((s) => s.fn)).not.toContain('ask-first');

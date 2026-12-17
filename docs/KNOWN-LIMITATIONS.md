@@ -1,0 +1,40 @@
+# Known limitations: Map 01 vertical slice
+
+**Version:** build 0.10.0, content `map01-c0.3`, 2026-12-17 (Phase 10, Final QA).
+Each item says what is limited, why it matters, and the recommended next step. "Owner" means the project owner (or the people the owner chooses). Items are grouped by severity for a classroom pilot.
+
+## A. Must be done before research use or a real class pilot
+
+| # | Limitation | Why it matters | Next step |
+|---|---|---|---|
+| A1 | **No real device has been tested by the developer.** All phone results come from emulated Chromium (6 viewport projects). iPhone Safari, Android Chrome, desktop Safari and Firefox are untested (see the device matrix in `QA-RESULTS.md`). | WebKit audio, Safari safe areas, real touch, low-end GPU performance and on-screen keyboards can behave differently from emulation. | Owner runs the manual checklist in `QA-RESULTS.md` (Phase 10) on the live site with at least one recent iPhone, one older iPhone and one Android phone, and records the results. |
+| A2 | **Two-phone play has never run end to end against the live backend.** The build machine cannot reach the Supabase project (network change declined). The server rules are tested locally (unit tests and 4 two-browser E2E tests against a local server running the same rules) and RLS was tested in SQL on the real database. | A deployment or configuration problem would only show up on real phones. One-phone play does not depend on it and always works. | Owner tries "Play on two phones" on the live site with two phones; if it fails, one-phone play remains the fallback. |
+| A3 | **Thai text is a developer translation** (examples, clue support, build situations, mission goals, Can-do lines, rubric labels). The Thai meanings of the ten words are the owner's and are unchanged. | Wrong or unnatural Thai can mislead A1–A2 learners. | A Thai English teacher checks every Thai line (list in `CONTENT-AUDIT.md` §6). |
+| A4 | **Speaking rubric descriptors, peer checklist and the lesson criterion are a developer draft.** No expert review, IOC, reliability or validity study exists. | Rubric scores are only as valid as the descriptors and the training of the teachers who use them. | English-assessment experts review the descriptors; run IOC and rater-agreement checks before any research claim. |
+| A5 | **No recorded British English audio.** The app uses the device's speech engine and asks for en-GB; when a device has no British voice it says so on screen and records the real voice language. | Listening input differs by device, which matters for research consistency. | Record 20 clips (10 words + 10 examples) and add them to `RECORDED_AUDIO` (no other code change). |
+| A6 | **School approval for recordings.** Recording is off until a teacher switches it on for the device after the school/guardian procedure (Gate 08 option C); the app cannot verify that the procedure took place. | Ethics requirements for minors. | School follows its own consent procedure before a teacher switches recording on. |
+
+## B. Known gaps in this version (acceptable for the vertical slice)
+
+| # | Limitation | Note |
+|---|---|---|
+| B1 | **Evidence stays on each device.** There is no central server for learning data (by design, D4). The teacher sees learners only through imported learner files or the same device. | Minimises personal data. A class-wide server would need a new privacy review. |
+| B2 | **Clearing browser data erases progress.** Progress is in `localStorage`/IndexedDB; a learner can download a report file first. | The game warns before "Erase my data". Safari may clear storage for sites not used for 7 days (WebKit policy); learners should download their report after the lesson. |
+| B3 | **Free Supabase plan**: the project pauses after 7 days without use; about 200 concurrent Realtime connections (~100 pairs). | A paused project only disables the two-phone option; the owner can restore it in the Supabase dashboard. |
+| B4 | **Teacher PIN is a simple lock, not an account.** It keeps learners out of the dashboard on a shared device. | No passwords or accounts are stored, by design. |
+| B5 | **Listening checks use taps.** In Interact the listener taps what they heard; the app cannot know what was actually said. | This is interaction evidence, not a speaking score (shown on screen and in the report). Speaking scores come only from the teacher rubric. |
+| B6 | **No automatic speech recognition.** | Deliberate (spec: ASR alone is never a valid speaking score). |
+| B7 | **Only Map 01.** Other maps are not built. | Vertical slice scope. |
+| B8 | **3D scene is procedural geometry** (no artist-made models or textures). | Keeps the download small (precache ~1.7 MB) and works offline. Art can replace the slots in the asset manifest later. |
+| B9 | **No teacher view of live rooms.** | Deliberate: there is no room list (no public matchmaking). |
+| B10 | **Print layout verified only in Chromium print emulation**, not on paper or in Safari's print dialog. | Report is designed for one A4 page. |
+| B11 | **Accessibility checked with axe and keyboard tests only.** No screen-reader user testing (VoiceOver/TalkBack). | Recommend one session with a screen reader on a real phone. |
+
+## C. Fixed in Phase 10 (kept here for the version history)
+
+- Inline text buttons (for example "Change" on the Transfer plan, "Erase all teacher data", learner rows in the dashboard) were 24–26 px tall; now at least 44×44 px. The skip link was 42 px; now 44 px.
+- Content: unnatural sold-out sentence for *sandwich*; ambiguous *hot food* in build task B06; "letter by letter" for a code that contains digits (see `CONTENT-AUDIT.md` §4f).
+
+## Recommendation
+
+The vertical slice is ready for **owner review and a small supervised try-out** (one class, a teacher present) once A1 and A2 are checked on real phones. It is **not ready for research data collection** until A3–A5 are done. The next development step after acceptance is A5 (recorded audio), then the expert review cycle (A3, A4), then Map 02.

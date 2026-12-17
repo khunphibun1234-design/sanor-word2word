@@ -118,7 +118,7 @@ function JoinStep({ code }: { code: string }) {
         <p className="pair-code" aria-label={`Code: ${code.split('').join(' ')}`} data-testid="code-value">
           {code}
         </p>
-        <p className="small">Say the code to your partner in English, letter by letter. Then hide it and give them the phone.</p>
+        <p className="small">Say the code to your partner in English, one letter or number at a time. Then hide it and give them the phone.</p>
         <button
           type="button"
           className="btn btn-primary btn-block"

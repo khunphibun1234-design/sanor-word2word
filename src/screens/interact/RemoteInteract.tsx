@@ -181,7 +181,7 @@ function HostWaiting() {
           <p className="pair-code" aria-label={`Code: ${secret.code.split('').join(' ')}`} data-testid="remote-code-value">
             {secret.code}
           </p>
-          <p className="small">Say the code to your partner in English, letter by letter, or let them scan the QR code with their phone camera. Show it only to your partner.</p>
+          <p className="small">Say the code to your partner in English, one letter or number at a time, or let them scan the QR code with their phone camera. Show it only to your partner.</p>
           <QrCode text={secret.link} label="QR code to join this pair room" />
           <p className="muted small">The code and the QR code work for 10 minutes, for one partner only.</p>
         </>

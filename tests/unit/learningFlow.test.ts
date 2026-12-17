@@ -52,7 +52,7 @@ describe('Encounter → Notice flow (store + evidence)', () => {
     app.getState().viewClue('W01');
     const d = app.getState().data;
     for (const e of events(storage)) {
-      expect(e).toMatchObject({ sessionId: d.session!.sessionId, learnerId: d.learner!.learnerId, mapId: 'map01-canteen', appVersion: expect.any(String), contentVersion: 'map01-c0.2' });
+      expect(e).toMatchObject({ sessionId: d.session!.sessionId, learnerId: d.learner!.learnerId, mapId: 'map01-canteen', appVersion: expect.any(String), contentVersion: 'map01-c0.3' });
       expect(JSON.stringify(e)).not.toContain('Ploy');
     }
   });
