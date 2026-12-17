@@ -209,3 +209,14 @@ The project owner authorised deploying the game to the web ("deploy ตัวเ
 | `404.html` is a copy of `index.html` | GitHub Pages has no fallback routing. |
 | Pages on a private repository needs a paid GitHub plan, or a public repository | The owner enables Pages (Settings → Pages → Source: GitHub Actions). |
 
+
+## Phase 10 decisions (2026-12-17, developer; for the owner to confirm at the Final Acceptance Gate)
+
+- **Version 0.10.0, content `map01-c0.3`.** Not 1.0.0: the vertical slice is not accepted yet and real-device tests are outstanding. The learner report file requires an `x.y.z` version, so no pre-release suffix.
+- **Content fixes** found in the full sweep (sold-out line for *sandwich*, B06 *hot food*, code instruction, quote style) were made directly, as language corrections inside the approved design, and are listed in `CONTENT-AUDIT.md` §4f. Saved progress is unaffected (no schema change).
+- **All tap targets ≥ 44×44 px**, including inline text buttons. This makes some teacher-table rows taller; accepted for touch use.
+- **Live-site testing:** the owner allowed the GitHub Pages host for this cloud environment, so the scenario-1 journey was also run against the deployed site. The Supabase host is still not reachable from here (unchanged decision), so live two-phone play remains for the owner to try.
+
+## Final Acceptance Gate answer (2026-12-17)
+
+The project owner accepted the Map 01 vertical slice at the status reported in Phase 10 and authorised committing and pushing `phase-10-final-qa`, merging it into `main` and the automatic deploy ("อนุญาตให้ commit และ push branch phase-10-final-qa แล้ว merge เข้า main (ซึ่งจะ deploy ขึ้นเว็บอัตโนมัติ) และรับ Map 01 vertical slice ตามสถานะที่รายงานครับ"). Open items remain as listed in `KNOWN-LIMITATIONS.md` (real-device tests, live two-phone test, Thai and rubric reviews, recorded audio).

@@ -1,6 +1,6 @@
-# Content and grammar audit: Map 01 (content `map01-c0.2` + practice set)
+# Content and grammar audit: Map 01 (content `map01-c0.3`, build 0.10.0)
 
-**Who did this audit:** Claude (the developer), during Phase 04, 2026-12-15.
+**Who did this audit:** Claude (the developer), during Phase 04, 2026-12-15, extended each phase, and re-done as a full sweep in Phase 10, 2026-12-17 (§4f).
 **What it is not:** an expert review, a native-speaker check of the Thai, or an IOC/validity study. Those still need people (see "Open items").
 
 Source of truth: `src/missions/map01-canteen/content.ts`. It is checked by Zod when the app loads and by `tests/unit/content.test.ts`.
@@ -80,6 +80,45 @@ Personal sentences on the card preview are built from data: "I’d like {meal}, 
 Partner labels: Classmate, Parent/Guardian, **Trusted Friend/Partner** (neutral label, spec §17), M.1 Junior Buddy, M.3–6 Senior Buddy, Classroom activity, each with Thai and a one-line idea. Places, 8 foods and 6 drinks with noun phrases built for frames (*I’d like fried rice, please.* / *Can I have iced tea, please?* / *Do you have a sandwich?* / *Sorry, a sandwich is sold out.*). Talk-card goals are imperatives at A1–A2 (*Ask if it is spicy.*). Can-do: the target statement and five supporting statements from spec §3.2, unchanged in English, with developer Thai; levels *Yes, I can / With some help / Not yet*.
 
 Checked: article use in the phrases (*a sandwich*, *a café*, uncountable *fried rice*, *iced tea*); *Sorry, ___ is sold out.* is only filled with singular or uncountable items. **The Thai Can-do lines are a developer translation and need the native-speaker check.**
+
+## 4e. Text written for Phase 09 (two-phone pairing, `RemoteInteract.tsx`)
+
+Two-phone instructions, waiting messages, room-closed reasons and error messages (for example *This code has expired. Ask your partner to make a new one.* / *Nobody joined within 10 minutes, so the code stopped working.* / *Your partner was faster. The screen is up to date now.*). All short A2 sentences that say what happened and what to do next; none blames the learner; no technical words (no "server", "token", "session").
+
+## 4f. Phase 10 full sweep (2026-12-17)
+
+**Method.** A script pulled every English string from `src/` (JSX text and string literals, 698 lines), and every line was read: words, instructions, examples, sentence patterns, menu items, feedback and error messages, teacher-facing text. `content.ts`, `practice.ts`, `interaction.ts`, `transfer.ts`, `menu.ts`, `payloads.ts`, `rubric.ts` were also read in full. A separate hand-written table of the §4.4 prices checked every calculation the app makes (below).
+
+**Defects found and fixed (content `map01-c0.2` → `map01-c0.3`):**
+
+| Where | Before | After | Why |
+|---|---|---|---|
+| Transfer talk card, sold-out line for *sandwich* (`transfer.ts`) | *Sorry, a sandwich is sold out.* | *Sorry, the sandwiches are sold out.* | An indefinite article before *is sold out* is not natural English. Other foods are uncountable (*noodle soup*, *fried rice*) and stay *Sorry, ___ is sold out.* A unit test now checks every food. |
+| Build task B06 situation (`practice.ts`) | *You do not want hot food.* | *You cannot eat spicy food.* | *Hot* also means temperature, so the situation could mean "not warm". The Thai support line already said เผ็ด. |
+| Pair code instruction, one and two phones | *Say the code … letter by letter.* | *Say the code … one letter or number at a time.* | The code alphabet contains digits 2–9. |
+| Teacher flag text (`dashboard.ts`) | straight quotes "Not yet" | curly quotes “Not yet” | House style (typographic quotes and apostrophes). |
+
+**Checked and left unchanged (with reason):**
+
+- *Can I have water?* (W04, P02): grammatical; *a bottle of water* is more natural when buying, which the menu reflects with *Bottled water* (§1).
+- *Here is your change.* (W09): full form kept for A1–A2 readers (§1).
+- *Sorry, the rice is sold out.* (T04 neutral model): the model deliberately uses food that is not the learner's real answer.
+- *Trusted Friend/Partner*: neutral label required by spec §17.
+- *Home kitchen* place phrase *home*: used only as a label (the talk card never puts a place into a sentence).
+- Feedback lines never say "wrong", "fail" or "mastered"; every practice summary says it is "not a test score"; the Mission complete screen says "It is not a speaking score".
+
+**Calculations (all checked against an independent table from spec §4.4):**
+
+| Meal + drink | Total | Change from 40 / 50 / 60 |
+|---|---|---|
+| Chicken and rice (25) + Bottled water (5) | 30 | 10 / **20** / 30 |
+| Chicken and rice (25) + Orange juice (10) | 35 | 5 / **15** / 25 |
+| Spicy curry with rice (20) + Bottled water (5) | 25 | 15 / 25 / 35 |
+| Spicy curry with rice (20) + Orange juice (10) | 30 | 10 / 20 / 30 |
+| Noodle soup (20) + Bottled water (5) | 25 | 15 / 25 / 35 (sold out in the mission) |
+| Noodle soup (20) + Orange juice (10) | 30 | 10 / 20 / 30 (sold out in the mission) |
+
+`total()` and `change()` returned these 18 values exactly; paying less than the total returns no change (refused). The end-to-end tests check the two on-screen summaries: *Chicken and rice + Orange juice = 35 baht. Paid 50 baht, change 15 baht.* and *Chicken and rice + Bottled water = 30 baht. Paid 50 baht, change 20 baht.* The L3 model numbers (15, 100, 5) are never a real total, payment or change in this mission (tested in Phase 06).
 
 ## 5. Audio
 

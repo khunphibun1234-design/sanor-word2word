@@ -1,4 +1,6 @@
-# Architecture (as implemented at Phase 08)
+# Architecture (as implemented at build 0.10.0, Phase 10)
+
+The layer table below was written at Phase 08 and is still accurate; Phase 09 (two-phone pairing) and the web deployment are described in their own sections at the end. Phase 10 changed no architecture (QA, content fixes and tap-target sizes only).
 
 Status words: **implemented** = code exists and is tested; **specified** = designed in `PHASE-01-GAP-ANALYSIS.md`, not built.
 
@@ -163,3 +165,9 @@ Realtime postgres_changes ◀── pair_views (RLS: own row only) ────�
 - `pair/realtime/adapter.ts`: `RealtimePairAdapter` (lazy transport; any failure becomes `OFFLINE`), join-link helpers. `config.ts` picks the transport from build variables; `supabase.ts` is the real one, `httpTest.ts` the E2E one; `memory.ts` is the unit-test backend.
 - Store: `pair.link` (schema v7: room id, this phone's player, status, closed reason, version, expiry, ready flags). Mission actions go to the server when a link exists. `applyView` accepts only newer versions and records evidence from the difference. Reconnection: Realtime status, `online`, `visibilitychange` and app start call `resume`.
 - UI: `screens/interact/RemoteInteract.tsx` (two-phone choice, host code + QR, per-phone briefing with Ready, waiting panels while the partner speaks or chooses, connection banner, closed room) reusing `Board`, `RoundDone` and `MissionComplete` with a `me` prop. `QrCode.tsx` draws the QR as SVG squares.
+
+## Web deployment (Phase 10)
+
+- Static hosting on GitHub Pages at `/sanor-word2word/`. `vite.config.ts` reads `BASE_PATH` (default `/`) and uses it for asset URLs and for the PWA manifest `id`, `start_url`, `scope`, icons and the service-worker navigation fallback.
+- `.github/workflows/deploy-pages.yml` runs on every push to `main`: `npm ci`, `npm test`, a production build with `BASE_PATH` and the two **public** Supabase values (URL and publishable key), copies `index.html` to `404.html`, then publishes with `actions/deploy-pages`. No secret is used by the build.
+- The app has no server of its own: learning data stays on the device; only the optional two-phone room talks to the Supabase Edge Function `pair`.

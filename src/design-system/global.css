@@ -83,6 +83,9 @@ p {
   color: var(--ink);
   font-weight: 700;
   border-radius: 999px;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
   transform: translateY(-200%);
 }
 .skip-link:focus {
@@ -2121,8 +2124,14 @@ dialog.sheet-dialog::backdrop {
   appearance: none;
   border: 0;
   background: none;
-  padding: 0 2px;
-  min-height: 24px;
+  /* Phase 10: a text-style button still needs a 44×44 tap area (spec §12). */
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  vertical-align: middle;
+  padding: 0 var(--s2);
+  min-height: 44px;
+  min-width: 44px;
   font: inherit;
   font-weight: 700;
   color: var(--emerald-deep);

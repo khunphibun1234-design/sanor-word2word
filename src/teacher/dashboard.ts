@@ -201,7 +201,7 @@ export const SUPPORT_TEXT: Record<SupportReason, string> = {
   retrieval: 'Fewer than half the words right on the first try',
   build: 'Fewer than half the sentences right on the first try',
   'speaking-criterion': `Speaking below the lesson criterion (${CRITERION.minTotal}/16, Interaction and Task ≥ ${CRITERION.minInteraction})`,
-  'can-do': 'Says "Not yet" to the map Can-do statement',
+  'can-do': 'Says “Not yet” to the map Can-do statement',
 };
 /** Developer rule for "needs support" (asked at Gate 08). Uses first attempts, the teacher's rubric and the learner's own Can-do answer. */
 export function supportReasons(l: TeacherLearner): SupportReason[] {
