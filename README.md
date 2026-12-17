@@ -53,6 +53,11 @@ VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_...
 Never put a secret or service-role key in the app or in git: the Edge Function reads its keys from its own Supabase environment.
 Database: apply `supabase/migrations/*.sql`. Function: `npm run build:edge`, then deploy `supabase/functions/pair/dist/index.js` as function `pair` with JWT verification on. Enable anonymous sign-ins in Supabase Auth.
 
+### Web deployment (GitHub Pages)
+
+`.github/workflows/deploy-pages.yml` builds and publishes on every push to `main` (unit tests must pass) at `https://<owner>.github.io/<repository>/`.
+One-time setup: Settings → Pages → Build and deployment → Source: **GitHub Actions** (a private repository needs a paid GitHub plan).
+
 ## Project layout
 
 ```text

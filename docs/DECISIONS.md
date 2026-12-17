@@ -197,3 +197,15 @@ The project owner explicitly authorised a backend ("เริ่ม Phase 09 ไ
 ## Gate 09 answers (2026-12-16)
 
 The project owner approved everything ("อนุมัติทั้งหมด merge Phase 09 เข้า main ได้เลยครับ"): (1) Supabase with server-authoritative rooms; (2) timings 2 h / 10 min join / 15 min idle; (3) rate limits 5 wrong codes → 30 s lock, 10 rooms per hour; (4) server data deleted within 24 h; (6) merge into `main`. Item (5), how to run the live real-phone test (deploy the game, or run it locally with `.env.local`), was approved in principle without choosing an option: it is still open and will be asked before any web deployment.
+
+## Web deployment (2026-12-17)
+
+The project owner authorised deploying the game to the web ("deploy ตัวเกมขึ้นเว็บได้เลยครับ แล้วเริ่ม Phase 10") and chose **GitHub Pages**. The owner chose the site path **`/sanor-word2word/`**, to be made by renaming the repository to `sanor-word2word` (the owner's decision, made knowing the specification's rule that the product is never called "Word2Word"). The product name shown everywhere in the game stays **SANOR WORD2WORLD**.
+
+| Decision | Reason |
+|---|---|
+| Workflow `.github/workflows/deploy-pages.yml`: on push to `main`, run unit tests, build with `BASE_PATH=/<repository name>/`, publish with `actions/deploy-pages` | The path follows the repository name automatically; a failing test blocks the deploy. |
+| The Supabase URL and **publishable** key are written in the workflow | They are public by design (every browser receives them). No secret or service-role key is used anywhere in the app or the workflow. |
+| `404.html` is a copy of `index.html` | GitHub Pages has no fallback routing. |
+| Pages on a private repository needs a paid GitHub plan, or a public repository | The owner enables Pages (Settings → Pages → Source: GitHub Actions). |
+
