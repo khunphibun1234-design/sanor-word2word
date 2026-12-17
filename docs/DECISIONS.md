@@ -220,3 +220,16 @@ The project owner authorised deploying the game to the web ("deploy ตัวเ
 ## Final Acceptance Gate answer (2026-12-17)
 
 The project owner accepted the Map 01 vertical slice at the status reported in Phase 10 and authorised committing and pushing `phase-10-final-qa`, merging it into `main` and the automatic deploy ("อนุญาตให้ commit และ push branch phase-10-final-qa แล้ว merge เข้า main (ซึ่งจะ deploy ขึ้นเว็บอัตโนมัติ) และรับ Map 01 vertical slice ตามสถานะที่รายงานครับ"). Open items remain as listed in `KNOWN-LIMITATIONS.md` (real-device tests, live two-phone test, Thai and rubric reviews, recorded audio).
+
+## Landscape-only play (2026-12-17, owner's decision, build 0.11.0)
+
+The project owner asked for the game to be landscape ("ต้องการให้เป็นแนวนอนครับ") and chose **landscape only** for **all learner screens** (the Teacher Dashboard works either way). This replaces the specification's line "Support portrait and landscape, but optimise the first-run learning flow for portrait mobile" (§ Responsive UI); it is the owner's informed decision.
+
+| Decision | Reason |
+|---|---|
+| On a touch screen held upright, learner screens are covered by "Turn your phone sideways / หมุนโทรศัพท์เป็นแนวนอน"; the game behind is `inert` and hidden from screen readers. Turning the device continues where the learner was | A web page cannot turn the screen itself on iPhone Safari (no orientation lock for normal pages), so the game asks |
+| Detection: `(orientation: portrait) and (pointer: coarse)` | Desktop browsers (mouse or trackpad) are never blocked, whatever the window shape |
+| Installed app: manifest `orientation: landscape` | Opens sideways from the home screen where the system supports it |
+| **Accessibility exception:** "I can’t turn my device / หมุนเครื่องไม่ได้" on the notice, and a switch in Accessibility settings, allow upright play on that device (a device preference, not in the learner's saved progress) | WCAG 2.1 SC 1.3.4 Orientation (level AA): content must not be locked to one orientation unless essential. Learners with a mounted device or a motor impairment can still play. The owner can ask to remove it |
+| Landscape layout for short screens (height ≤ 500 px): header in two thin rows (brand + tools; seven stops + caption + XP), mission panel 32 % wide (min 220 px), screens without a panel use the full width | The three-row header took about 40 % of a 375 px-tall phone |
+| E2E projects: all touch projects are landscape (667×375, 852×393, 568×320, 915×412, iPad 1024×768); the upright notice has its own spec | Tests follow the supported orientation |

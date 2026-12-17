@@ -120,6 +120,10 @@ Two-phone instructions, waiting messages, room-closed reasons and error messages
 
 `total()` and `change()` returned these 18 values exactly; paying less than the total returns no change (refused). The end-to-end tests check the two on-screen summaries: *Chicken and rice + Orange juice = 35 baht. Paid 50 baht, change 15 baht.* and *Chicken and rice + Bottled water = 30 baht. Paid 50 baht, change 20 baht.* The L3 model numbers (15, 100, 5) are never a real total, payment or change in this mission (tested in Phase 06).
 
+## 4g. Text written for landscape-only play (0.11.0)
+
+Notice: *Turn your phone sideways* / หมุนโทรศัพท์เป็นแนวนอน; *SANOR WORD2WORLD is played in landscape. Your progress is safe.*; *If the screen does not turn, switch off rotation lock.*; *I can’t turn my device*. Accessibility switch: *Allow upright (portrait) screen, for a device that cannot be turned*. Short sentences; *rotation lock* and *portrait* are above A2 but are the words the phone itself uses, and each line has Thai support. **Thai lines need the native-speaker check** (open item 1).
+
 ## 5. Audio
 
 No recorded audio exists yet. The app uses the device's speech engine and asks for an **en-GB** voice. If the device has no British voice, it uses another English voice **and says so on screen** ("this device has no British voice; using en-US"), and the evidence log records the real voice language. Every clip has a visible transcript. Recorded British English MP3s can be added in `RECORDED_AUDIO` (`src/audio/audio.ts`) without code changes elsewhere (decision D5).

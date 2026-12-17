@@ -1,4 +1,5 @@
 import type { Settings } from '../data/schemas';
+import { setAllowPortrait, useAllowPortrait } from '../app/orientation';
 import { Dialog } from './Dialog';
 
 const MOTION: { value: Settings['reducedMotion']; label: string }[] = [
@@ -8,6 +9,7 @@ const MOTION: { value: Settings['reducedMotion']; label: string }[] = [
 ];
 
 export function AccessibilityPanel({ open, settings, onChange, onClose }: { open: boolean; settings: Settings; onChange(p: Partial<Settings>): void; onClose(): void }) {
+  const allowPortrait = useAllowPortrait();
   return (
     <Dialog open={open} title="Accessibility" onClose={onClose} testId="a11y-dialog">
       <p className="muted">
@@ -32,6 +34,12 @@ export function AccessibilityPanel({ open, settings, onChange, onClose }: { open
       <div className="setting switch-row">
         <label htmlFor="lt">Larger text</label>
         <input id="lt" className="switch" type="checkbox" role="switch" checked={settings.textSize === 'large'} onChange={(e) => onChange({ textSize: e.target.checked ? 'large' : 'normal' })} />
+      </div>
+      <div className="setting switch-row">
+        <label htmlFor="ap">
+          Allow upright (portrait) screen <span className="small muted">for a device that cannot be turned · <span lang="th">สำหรับเครื่องที่หมุนไม่ได้</span></span>
+        </label>
+        <input id="ap" className="switch" type="checkbox" role="switch" checked={allowPortrait} onChange={(e) => setAllowPortrait(e.target.checked)} data-testid="allow-portrait-switch" />
       </div>
     </Dialog>
   );

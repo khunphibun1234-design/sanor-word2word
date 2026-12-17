@@ -10,7 +10,9 @@ This repository contains the **Map 01: School Canteen — Lunch Mission** vertic
 
 The authoritative specification is [`CLAUDE_MASTER_BUILD_PROMPT_SANOR_WORD2WORLD.md`](CLAUDE_MASTER_BUILD_PROMPT_SANOR_WORD2WORLD.md).
 
-## Current status: Phase 10 (Final QA, build 0.10.0), awaiting the Final Acceptance Gate
+## Current status: build 0.11.0, Map 01 vertical slice accepted (Phase 10); landscape-only play
+
+Learner screens are played **sideways (landscape)**: on a phone held upright the game asks the learner to turn it ("I can’t turn my device" allows upright play for accessibility). The Teacher Dashboard works either way.
 
 **Live site:** https://khunphibun1234-design.github.io/sanor-word2word/ (GitHub Pages, one-phone and two-phone play).
 Final QA documents: [`docs/QA-RESULTS.md`](docs/QA-RESULTS.md) (all test runs and the device matrix), [`docs/KNOWN-LIMITATIONS.md`](docs/KNOWN-LIMITATIONS.md), [`docs/ALIGNMENT-MATRIX.md`](docs/ALIGNMENT-MATRIX.md), [`docs/CONTENT-AUDIT.md`](docs/CONTENT-AUDIT.md), [`docs/DELIVERABLES.md`](docs/DELIVERABLES.md).

@@ -1,6 +1,6 @@
 # Known limitations: Map 01 vertical slice
 
-**Version:** build 0.10.0, content `map01-c0.3`, 2026-12-17 (Phase 10, Final QA).
+**Version:** build 0.11.0, content `map01-c0.3`, 2026-12-17 (Phase 10 Final QA; updated for landscape-only play, 0.11.0).
 Each item says what is limited, why it matters, and the recommended next step. "Owner" means the project owner (or the people the owner chooses). Items are grouped by severity for a classroom pilot.
 
 ## A. Must be done before research use or a real class pilot
@@ -28,6 +28,7 @@ Each item says what is limited, why it matters, and the recommended next step. "
 | B8 | **3D scene is procedural geometry** (no artist-made models or textures). | Keeps the download small (precache ~1.7 MB) and works offline. Art can replace the slots in the asset manifest later. |
 | B9 | **No teacher view of live rooms.** | Deliberate: there is no room list (no public matchmaking). |
 | B10 | **Print layout verified only in Chromium print emulation**, not on paper or in Safari's print dialog. | Report is designed for one A4 page. |
+| B12 | **Landscape only (owner decision, 0.11.0).** A web page cannot turn an iPhone screen, so the game asks the learner to turn the phone. If rotation lock is on, the learner must switch it off. "I can’t turn my device" allows upright play for accessibility (WCAG 1.3.4). | Not yet seen on a real phone: check that the notice appears upright and disappears when turned (manual checklist item 1). Landscape phones with a notch have side safe areas; the layout uses `env(safe-area-inset-left/right)`, not verified on a real device. |
 | B11 | **Accessibility checked with axe and keyboard tests only.** No screen-reader user testing (VoiceOver/TalkBack). | Recommend one session with a screen reader on a real phone. |
 
 ## C. Fixed in Phase 10 (kept here for the version history)

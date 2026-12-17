@@ -225,7 +225,7 @@ test.describe('Stage 3 Retrieve and Stage 4 Build', () => {
   });
 
   test('axe: retrieval item, feedback, summary, build task with hints, patterns', async ({ page }) => {
-    test.skip(!['desktop-chromium', 'iphone-se-emu', 'small-320-emu'].includes(test.info().project.name), 'axe runs on three viewports');
+    test.skip(!['desktop-chromium', 'iphone-se-land', 'small-land'].includes(test.info().project.name), 'axe runs on three viewports');
     await reachRetrieve(page);
     await axe(page, 'retrieval item');
     const item = await currentItem(page);

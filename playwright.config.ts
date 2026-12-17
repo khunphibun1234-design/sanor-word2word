@@ -37,10 +37,12 @@ export default defineConfig({
       },
   projects: [
     { name: 'desktop-chromium', use: { browserName: 'chromium', viewport: { width: 1280, height: 800 } } },
-    phone('iphone-se-emu', 375, 667, 'ios'),
-    phone('iphone-15-emu', 393, 852, 'ios'),
-    phone('small-320-emu', 320, 568, 'ios'),
-    phone('pixel-7-emu', 412, 915, 'android'),
-    phone('landscape-phone-emu', 667, 375, 'ios'),
+    // Landscape-only game (owner decision, 2026-12-17): every touch project is held sideways.
+    // The upright "Turn your phone sideways" notice has its own spec (orientation.spec.ts).
+    phone('iphone-se-land', 667, 375, 'ios'),
+    phone('iphone-15-land', 852, 393, 'ios'),
+    phone('small-land', 568, 320, 'ios'),
+    phone('pixel-7-land', 915, 412, 'android'),
+    phone('tablet-land', 1024, 768, 'ios'),
   ],
 });
