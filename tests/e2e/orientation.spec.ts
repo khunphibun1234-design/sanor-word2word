@@ -42,20 +42,21 @@ test.describe('Landscape-only play', () => {
     await expect(page.getByLabel(/Nickname/)).toHaveValue('Ploy');
   });
 
-  test('“I can’t turn my device” allows upright play on this device, and the Accessibility switch turns it back off', async ({ page }) => {
+  test('there is no portrait escape: no button on the notice, no switch in Accessibility (owner decision)', async ({ page }) => {
     await page.goto('/');
-    await page.getByTestId('allow-portrait').click();
-    await expect(page.getByTestId('rotate-notice')).toHaveCount(0);
+    const notice = page.getByTestId('rotate-notice');
+    await expect(notice).toBeVisible();
+    await expect(notice.getByRole('button')).toHaveCount(0);
     await page.reload();
-    await expect(page.getByTestId('rotate-notice')).toHaveCount(0); // remembered on this device
+    await expect(notice).toBeVisible();
     await page.setViewportSize({ width: 667, height: 375 });
     await newLearner(page);
-    await page.setViewportSize({ width: 375, height: 667 });
     await page.getByRole('button', { name: 'Accessibility settings' }).click();
-    const sw = page.getByTestId('allow-portrait-switch');
-    await expect(sw).toBeChecked();
-    await sw.uncheck();
-    await expect(page.getByTestId('rotate-notice')).toBeVisible();
+    await expect(page.getByTestId('a11y-dialog')).toBeVisible();
+    await expect(page.getByTestId('a11y-dialog')).not.toContainText(/portrait|upright/i);
+    await page.keyboard.press('Escape');
+    await page.setViewportSize({ width: 375, height: 667 });
+    await expect(notice).toBeVisible();
   });
 
   test('the Teacher Dashboard works upright; the installed app asks for landscape', async ({ page, request }) => {

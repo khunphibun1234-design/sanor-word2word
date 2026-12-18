@@ -158,7 +158,7 @@ describe('learning report (spec §20.1 report calculation)', () => {
     await s.setRecordingConsent('granted');
     await s.addSpeakingEvidence({ mode: 'optional_audio', durationSeconds: 9 }, blob());
     const out = s.exportReport()!;
-    expect(out.fileName).toMatch(/^word2world-[0-9a-f]{8}-\d{4}-\d{2}-\d{2}\.json$/);
+    expect(out.fileName).toMatch(/^word2word-[0-9a-f]{8}-\d{4}-\d{2}-\d{2}\.json$/);
     for (const secret of ['Ploy', 'No pork please', 'local:', 'webm']) expect(out.json).not.toContain(secret);
     expect(out.report.speaking).toMatchObject({ evidenceModes: ['optional_audio'], recording: 'on-device' });
     expect(named(storage, 'learning_report_exported')[0]!.payload).toEqual({ mapCompleted: true, nameIncluded: false });

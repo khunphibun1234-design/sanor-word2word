@@ -122,7 +122,7 @@ Two-phone instructions, waiting messages, room-closed reasons and error messages
 
 ## 4g. Text written for landscape-only play (0.11.0)
 
-Notice: *Turn your phone sideways* / หมุนโทรศัพท์เป็นแนวนอน; *SANOR WORD2WORLD is played in landscape. Your progress is safe.*; *If the screen does not turn, switch off rotation lock.*; *I can’t turn my device*. Accessibility switch: *Allow upright (portrait) screen, for a device that cannot be turned*. Short sentences; *rotation lock* and *portrait* are above A2 but are the words the phone itself uses, and each line has Thai support. **Thai lines need the native-speaker check** (open item 1).
+Notice: *Turn your phone sideways* / หมุนโทรศัพท์เป็นแนวนอน; *SANOR WORD2WORD is played in landscape. Your progress is safe.*; *If the screen does not turn, switch off rotation lock.* (The button *I can’t turn my device* and the Accessibility switch *Allow upright (portrait) screen* were removed in 0.12.0, owner's decision.) Short sentences; *rotation lock* and *portrait* are above A2 but are the words the phone itself uses, and each line has Thai support. **Thai lines need the native-speaker check** (open item 1).
 
 ## 5. Audio
 

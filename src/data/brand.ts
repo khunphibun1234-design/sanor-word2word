@@ -3,7 +3,7 @@
  * titles, storage keys and reports stay consistent.
  */
 export const BRAND = {
-  name: 'SANOR WORD2WORLD',
+  name: 'SANOR WORD2WORD',
   subtitle: 'Pair & Speak Adventure',
   tagline: 'From Words to the Real World',
   slogan: 'Learn the Word • Build the Sentence • Complete the Mission • Speak for Real',
@@ -22,7 +22,7 @@ export const MAP01 = {
     'It is lunchtime. A new student does not know how to buy lunch in the canteen. Explore the canteen and find the words you need.',
 } as const;
 
-export const APP_VERSION = '0.11.0';
+export const APP_VERSION = '0.12.0';
 /** Content version is bumped whenever scored learning content changes (spec §18). */
 export const CONTENT_VERSION = 'map01-c0.3';
 export const STORAGE_PREFIX = 'sanor-word2world';

@@ -1,4 +1,5 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react';
+import { Shield } from './Brand';
 
 interface Props {
   /** Rendered instead of children after an error. */
@@ -66,6 +67,7 @@ export function AssetFallback({ what, onRetry }: { what: string; onRetry(): void
 export function Loading({ label }: { label: string }) {
   return (
     <div className="center-fill" role="status" aria-live="polite" data-testid="loading">
+      <Shield className="loading-shield" height={72} />
       <div className="spinner" aria-hidden="true" />
       <p>{label}</p>
     </div>

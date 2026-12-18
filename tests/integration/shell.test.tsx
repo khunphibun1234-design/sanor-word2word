@@ -72,7 +72,9 @@ describe('application shell', () => {
     await user.click(screen.getByRole('button', { name: 'Create my learner card' }));
     act(() => useApp.getState().go('splash'));
     expect(screen.getByRole('button', { name: /Continue, <img src=x/ })).toBeInTheDocument();
-    expect(document.querySelector('img')).toBeNull();
+    // Only the app's own brand art is an image; nothing was injected from the nickname.
+    expect(document.querySelector('img[src="x"], img[onerror]')).toBeNull();
+    for (const img of document.querySelectorAll('img')) expect(img.getAttribute('src')).toMatch(/assets\/brand\//);
   });
 
   it('error boundary shows a fallback instead of a blank screen and can retry', async () => {

@@ -1,5 +1,6 @@
 import { BRAND, MAP01 } from '../data/brand';
-import { AccessIcon, BrandMark, MenuIcon, SoundOffIcon, SoundOnIcon } from './icons';
+import { AccessIcon, MenuIcon, SoundOffIcon, SoundOnIcon } from './icons';
+import { LogoDesktop, Shield } from './Brand';
 
 interface HudProps {
   audioMuted: boolean;
@@ -13,7 +14,8 @@ export function Hud({ audioMuted, onToggleAudio, onOpenAccessibility, onOpenMenu
   return (
     <header className="hud">
       <div className="hud-brand">
-        <BrandMark />
+        <Shield className="mark" height={38} />
+        <LogoDesktop className="hud-logo" decorative />
         <div className="hud-titles">
           <span className="brand">{BRAND.name}</span>
           <span className="map">

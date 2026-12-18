@@ -239,7 +239,7 @@ test.describe('Speaking evidence (spec §9.2)', () => {
     const dl1 = page.waitForEvent('download');
     await page.getByTestId('export-report').click();
     const f1 = await readFile((await (await dl1).path())!, 'utf8');
-    expect((await dl1).suggestedFilename()).toMatch(/^word2world-[0-9a-f]{8}-\d{4}-\d{2}-\d{2}\.json$/);
+    expect((await dl1).suggestedFilename()).toMatch(/^word2word-[0-9a-f]{8}-\d{4}-\d{2}-\d{2}\.json$/);
     const r1 = JSON.parse(f1);
     expect(r1).toMatchObject({ kind: 'sanor-word2world.learner-report', displayName: null, progress: { mapCompleted: true } });
     for (const secret of ['Ploy', 'Secret Name', 'Secret note']) expect(f1).not.toContain(secret);

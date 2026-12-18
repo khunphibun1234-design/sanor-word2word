@@ -10,7 +10,7 @@ import { ReportScreen } from '../screens/report/ReportScreen';
 import { ResetOffered } from '../screens/ResetOffered';
 import { Splash } from '../screens/Splash';
 import { Welcome } from '../screens/Welcome';
-import { useAllowPortrait, usePortraitTouch } from './orientation';
+import { usePortraitTouch } from './orientation';
 import { SCREEN_META } from './screens';
 import { useApp } from './store';
 
@@ -54,8 +54,7 @@ export function App() {
 
   // Landscape-only play for learners (owner decision); the Teacher Dashboard works either way.
   const portraitTouch = usePortraitTouch();
-  const allowPortrait = useAllowPortrait();
-  const askToRotate = portraitTouch && !allowPortrait && screen !== 'teacher';
+  const askToRotate = portraitTouch && screen !== 'teacher';
 
   // Title + move focus to the new screen's heading so keyboard and screen-reader users land in the right place.
   useEffect(() => {
@@ -69,7 +68,7 @@ export function App() {
 
   let body;
   let inGame = false;
-  if (boot === 'loading') body = <Loading label="Loading SANOR WORD2WORLD…" />;
+  if (boot === 'loading') body = <Loading label={`Loading ${BRAND.name}…`} />;
   else if (boot === 'resetOffered') body = <ResetOffered reason={app.resetReason ?? 'invalid'} onAccept={app.acceptReset} />;
   else {
     const toGame = () => app.go(data.learner ? (data.briefingAcknowledged ? 'explore' : 'briefing') : 'splash');

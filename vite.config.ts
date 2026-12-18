@@ -12,11 +12,11 @@ export default defineConfig({
     VitePWA({
       registerType: 'autoUpdate',
       injectRegister: false,
-      includeAssets: ['icons/icon.svg', 'icons/apple-touch-icon.png'],
+      includeAssets: ['icons/favicon-48.png', 'icons/apple-touch-icon.png'],
       manifest: {
         id: base,
-        name: 'SANOR WORD2WORLD: Pair & Speak Adventure',
-        short_name: 'WORD2WORLD',
+        name: 'SANOR WORD2WORD: Pair & Speak Adventure',
+        short_name: 'WORD2WORD',
         description: 'From Words to the Real World. Map 01 School Canteen, Lunch Mission.',
         lang: 'en',
         start_url: base,
@@ -32,7 +32,7 @@ export default defineConfig({
         ],
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
+        globPatterns: ['**/*.{js,css,html,svg,png,webp,woff2}'],
         globIgnores: ['**/*vietnamese*'],
         navigateFallback: `${base}index.html`,
       },

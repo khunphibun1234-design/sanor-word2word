@@ -198,6 +198,11 @@ p {
 .frame > .center-fill {
   flex: 1;
 }
+.frame > .splash-art {
+  flex: 1;
+  min-height: 0;
+  height: auto;
+}
 
 /* ---------- HUD ---------- */
 .hud {
@@ -216,6 +221,37 @@ p {
 }
 .hud-brand .mark {
   flex: none;
+  width: auto;
+  height: 38px;
+  filter: drop-shadow(0 2px 4px rgb(0 0 0 / 0.35));
+}
+.hud-logo {
+  display: none;
+}
+/* Computers: the horizontal desktop logo replaces the shield and the brand text
+   (the text stays for screen readers). */
+@media (min-width: 1100px) and (min-height: 601px) {
+  .hud-logo {
+    display: block;
+    flex: none;
+    width: auto;
+    height: 40px;
+    filter: drop-shadow(0 2px 4px rgb(0 0 0 / 0.35));
+  }
+  .hud-brand .mark {
+    display: none;
+  }
+  .hud-titles .brand {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+  .hud-titles .map {
+    font-size: var(--fs-md);
+  }
 }
 .hud-titles {
   min-width: 0;
@@ -242,7 +278,7 @@ p {
     padding-right: calc(var(--sar) + var(--s2));
   }
   .hud .mark {
-    width: 30px;
+    width: auto;
     height: 30px;
   }
   .hud-titles .brand {
@@ -758,61 +794,203 @@ p {
   font-size: var(--fs-lg);
 }
 
-/* Splash */
-.splash {
-  min-height: 100%;
+/* Splash: the owner's art fills the screen (cover). On screens squarer than
+   3:2 the whole art is shown (contain) over a blurred copy of itself, so the
+   two students are never cut off. The real Start button sits on the painted
+   pill: positions are shares of the 1846×852 artwork. */
+.splash-art {
+  position: relative;
+  height: 100%;
+  overflow: hidden;
+  container-type: size;
+  background: var(--emerald-deep) var(--splash-url) center / cover no-repeat;
+}
+.splash-art::before {
+  content: '';
+  position: absolute;
+  inset: -24px;
+  background: inherit;
+  filter: blur(18px) brightness(0.55) saturate(1.2);
+}
+.splash-stage {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: max(100cqw, 216.67cqh);
+  height: max(100cqh, 46.154cqw);
+  transform: translate(-50%, -50%);
+  container-type: size;
+}
+@container (max-aspect-ratio: 3 / 2) {
+  .splash-stage {
+    width: min(100cqw, 216.67cqh);
+    height: min(100cqh, 46.154cqw);
+    border-radius: var(--radius-lg);
+    overflow: hidden;
+    box-shadow: 0 24px 60px -20px rgb(0 0 0 / 0.6);
+  }
+}
+.splash-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+.splash-start {
+  position: absolute;
+  left: 50%;
+  top: 83.9%;
+  transform: translate(-50%, -50%);
+  width: auto;
+  height: 16.2%;
+  min-width: max(176px, 32.4%);
+  max-width: 64%;
+  min-height: var(--tap);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45em;
+  padding: 0 1.1em;
+  border: 0.28cqw solid #fff2a8;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #ffeb7a 0%, #ffd21f 46%, #f5b400 100%);
+  color: #0b3a24;
+  font: inherit;
+  font-size: max(17px, 3.35cqw);
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  cursor: pointer;
+  overflow: hidden;
+  box-shadow:
+    inset 0 -0.45cqw 0 rgb(176 108 0 / 0.55),
+    inset 0 0.35cqw 0 rgb(255 255 255 / 0.65),
+    0 0 0 0.35cqw rgb(255 215 64 / 0.35),
+    0 0.6cqw 1.6cqw rgb(60 30 0 / 0.45);
+  transition: transform var(--dur) var(--ease), filter var(--dur) var(--ease);
+}
+.splash-start::after {
+  /* A soft shine that sweeps across now and then. */
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(105deg, transparent 35%, rgb(255 255 255 / 0.55) 50%, transparent 65%);
+  transform: translateX(-120%);
+  animation: splash-shine 3.6s var(--ease) 1.2s infinite;
+  pointer-events: none;
+}
+@keyframes splash-shine {
+  0%,
+  55% {
+    transform: translateX(-120%);
+  }
+  80%,
+  100% {
+    transform: translateX(120%);
+  }
+}
+.splash-start:hover {
+  filter: brightness(1.05);
+}
+.splash-start:active {
+  transform: translate(-50%, -50%) scale(0.97);
+}
+.splash-start:focus-visible {
+  outline: 4px solid #ffffff;
+  outline-offset: 4px;
+  box-shadow: 0 0 0 9px var(--emerald-deep);
+}
+.splash-start-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.splash-start-arrow {
+  flex: none;
+  width: 0;
+  height: 0;
+  border-top: 0.42em solid transparent;
+  border-bottom: 0.42em solid transparent;
+  border-left: 0.62em solid currentColor;
+}
+@media (prefers-reduced-motion: reduce) {
+  .splash-start::after {
+    animation: none;
+    display: none;
+  }
+}
+[data-motion='reduce'] .splash-start::after {
+  animation: none;
+  display: none;
+}
+
+/* Brand logos on full pages */
+.briefing-logo {
+  justify-self: center;
+  width: min(420px, 78%);
+  height: auto;
+  filter: drop-shadow(0 8px 18px rgb(0 0 0 / 0.35));
+}
+.page-logo-col {
   display: grid;
-  align-content: center;
-  gap: var(--s5);
+  justify-items: center;
+  gap: var(--s3);
   text-align: center;
 }
-.logo {
+.welcome-logo {
+  width: auto;
+  height: 220px;
+  filter: drop-shadow(0 10px 22px rgb(0 0 0 / 0.4));
+}
+.welcome-promise {
   display: grid;
-  justify-items: center;
-  gap: var(--s3);
-}
-.logo-word {
-  font-size: var(--fs-hero);
-  font-weight: 800;
-  line-height: 0.95;
-  letter-spacing: -0.03em;
-}
-.logo-word .sanor {
-  display: block;
-  font-size: 0.42em;
-  letter-spacing: 0.32em;
-  font-weight: 700;
-  color: var(--gold);
-  margin-bottom: 0.25em;
-  padding-left: 0.32em;
-}
-.logo-word .two {
-  color: var(--gold);
-}
-.logo-sub {
-  font-size: var(--fs-lg);
-  font-weight: 500;
-  color: rgb(255 255 255 / 0.92);
-}
-.tagline {
-  font-size: var(--fs-sm);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--mint);
-}
-.promise {
-  display: grid;
-  gap: var(--s1);
-  font-size: var(--fs-sm);
+  gap: 2px;
+  font-size: var(--fs-xs);
   color: rgb(255 255 255 / 0.9);
+  max-width: 320px;
 }
-.splash-actions {
-  display: grid;
-  gap: var(--s3);
-  justify-items: center;
+.welcome-promise p {
+  margin: 0;
 }
-.splash-actions .btn {
-  min-width: 220px;
+.loading-shield {
+  width: auto;
+  height: 72px;
+  filter: drop-shadow(0 8px 18px rgb(0 0 0 / 0.4));
+  animation: shield-float 2.4s ease-in-out infinite;
+}
+@keyframes shield-float {
+  50% {
+    transform: translateY(-6px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .loading-shield {
+    animation: none;
+  }
+}
+[data-motion='reduce'] .loading-shield {
+  animation: none;
+}
+/* Landscape and wide screens: the vertical logo stands beside the learner card. */
+@media (orientation: landscape) and (min-width: 560px) {
+  .page-inner.with-logo {
+    max-width: 920px;
+    grid-template-columns: minmax(180px, 0.8fr) minmax(0, 1.2fr);
+    align-items: start;
+  }
+  .page-logo-col {
+    /* Stays in view, centred in the screen, while the learner card scrolls. */
+    position: sticky;
+    top: 0;
+    height: calc(100dvh - var(--sat) - var(--sab) - 2 * var(--s5));
+    align-content: center;
+  }
+  .welcome-logo {
+    height: min(360px, 62dvh);
+  }
 }
 
 /* Forms */
@@ -1133,7 +1311,7 @@ dialog.sheet-dialog::backdrop {
     padding-bottom: 0;
   }
   .hud .mark {
-    width: 30px;
+    width: auto;
     height: 30px;
   }
   .hud-titles {
@@ -1169,30 +1347,14 @@ dialog.sheet-dialog::backdrop {
     padding-top: calc(var(--sat) + var(--s3));
     padding-bottom: calc(var(--sab) + var(--s3));
   }
-  .splash {
-    max-width: 760px;
-    grid-template-columns: 1.1fr 1fr;
-    align-items: center;
-    text-align: left;
-    gap: var(--s3) var(--s5);
+  .briefing-logo {
+    width: min(300px, 46%);
   }
-  .splash .logo {
-    grid-row: span 2;
-    justify-items: start;
-    gap: var(--s2);
+  .page-logo-col {
+    height: calc(100dvh - var(--sat) - var(--sab) - 2 * var(--s3));
   }
-  .splash .mark {
-    width: 48px;
-    height: 48px;
-  }
-  .logo-word {
-    font-size: 2.2rem;
-  }
-  .logo-word .sanor {
-    padding-left: 0;
-  }
-  .splash-actions {
-    justify-items: start;
+  .welcome-promise {
+    display: none;
   }
   .sheet {
     max-height: 45dvh;
@@ -2401,6 +2563,18 @@ dialog.sheet-dialog::backdrop {
   color: var(--ink);
   min-width: 0;
 }
+.report-brand-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--s2) var(--s4);
+}
+.report-logo {
+  width: auto;
+  height: 64px;
+  max-width: 100%;
+  object-fit: contain;
+}
 .report-brand {
   font-weight: 800;
   letter-spacing: 0.04em;
@@ -2460,6 +2634,15 @@ dialog.sheet-dialog::backdrop {
 }
 
 /* Teacher */
+.teacher-logo {
+  display: block;
+  width: auto;
+  height: 44px;
+  max-width: 100%;
+  object-fit: contain;
+  object-position: left center;
+  margin-bottom: var(--s3);
+}
 .teacher-top {
   display: flex;
   justify-content: space-between;
@@ -2562,6 +2745,13 @@ dialog.sheet-dialog::backdrop {
   .report-sec {
     break-inside: avoid;
   }
+  .report-logo {
+    height: 15mm;
+  }
+  img {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
   .teacher-table th,
   .teacher-table td {
     white-space: normal;
@@ -2652,8 +2842,10 @@ dialog.sheet-dialog::backdrop {
 .rotate-card .muted {
   color: rgb(255 255 255 / 0.8);
 }
-.rotate-card .link-btn {
-  color: var(--mint);
+.rotate-shield {
+  width: auto;
+  height: 64px;
+  filter: drop-shadow(0 6px 14px rgb(0 0 0 / 0.45));
 }
 .rotate-phone {
   width: 56px;

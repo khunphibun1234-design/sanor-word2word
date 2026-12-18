@@ -14,7 +14,7 @@ export function ResetOffered({ reason, onAccept }: { reason: keyof typeof REASON
     const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
     const a = document.createElement('a');
     a.href = url;
-    a.download = 'sanor-word2world-old-progress.json';
+    a.download = 'sanor-word2word-old-progress.json';
     a.click();
     URL.revokeObjectURL(url);
   };

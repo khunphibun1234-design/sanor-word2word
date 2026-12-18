@@ -1,4 +1,5 @@
 import { meetsCriterion, RUBRIC, CRITERION } from '../../assessment/rubric';
+import { LogoMain } from '../../components/Brand';
 import { MAP01, BRAND } from '../../data/brand';
 import { STAGE_META } from '../../learning/cycle/wordLinkLife';
 import { DIMENSIONS } from '../../learning/vocabulary/exposure';
@@ -23,9 +24,13 @@ export function ReportView({ report: r, teacher, label }: { report: LearnerRepor
   return (
     <article className="report" data-testid="report-view" data-learner={r.learnerId}>
       <header className="report-head">
-        <p className="report-brand">
-          {BRAND.name} · <span>{BRAND.subtitle}</span>
-        </p>
+        <div className="report-brand-row">
+          <LogoMain className="report-logo" />
+          <p className="report-brand">
+            <span className="sr-only">{BRAND.name} · </span>
+            <span>{BRAND.subtitle}</span>
+          </p>
+        </div>
         <h2 className="report-title">Learning Report · {MAP01.label} {MAP01.title}</h2>
         <p className="small">
           <strong>{label}</strong>

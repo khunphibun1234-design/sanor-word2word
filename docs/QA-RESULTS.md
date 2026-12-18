@@ -2,6 +2,22 @@
 
 Every row records what was actually run. "Emulated" means Chromium with a phone-sized viewport, touch and a mobile user agent. **It is not a real device.**
 
+## Brand: SANOR WORD2WORD and the owner's artwork; no portrait escape (build 0.12.0, content map01-c0.3, 2026-12-18)
+
+Owner's decisions: rename to SANOR WORD2WORD, use the five supplied images, remove "I can’t turn my device" (see `DECISIONS.md`). Emulated Chromium, **not real devices**.
+
+| Check | Command | Result |
+|---|---|---|
+| Type check | `npm run typecheck` | Pass |
+| Unit + integration | `npm test` | **265 passed** (one assertion narrowed: "no `<img>` on the splash" became "no image injected from the nickname; only brand art") |
+| Full E2E, 6 projects | `npm run build && npx playwright test --trace off` | First run: 454 passed, 49 skipped, **7 failed**: the splash subtitle test (5 projects; the subtitle is now painted in the art) and the desktop HUD brand-text test (the desktop logo replaces the text). Both tests updated |
+| Re-run of the changed specs, 6 projects | `navigation`, `responsive`, `orientation`, `journey` | **106 passed**, 20 skipped, 0 failed |
+| Two phones | `npm run e2e:pair` | **4 passed** |
+| Orientation | `orientation.spec.ts` test 2 | Rewritten: the notice has no button and the Accessibility dialog has no portrait switch |
+| Precache | `vite build` | 29 entries, 2793 KiB (logos and splash as WebP) |
+
+Visual review (screenshots at 852×393, 568×320, 1024×768 and 1280×800): the splash art fills the screen and the real Start / "Continue, Ploy" button sits on the painted pill at every size. On the 4:3 tablet the whole art shows over a blurred copy. HUD shield on phones; desktop logo in the HUD at 1280×800. Vertical logo beside the learner card on Welcome. Main logo above the Briefing. Desktop logo on the Teacher Dashboard. Shield on the rotate notice.
+
 ## Landscape-only play (build 0.11.0, content map01-c0.3, 2026-12-17)
 
 Owner's decision after acceptance: learner screens are played sideways (see `DECISIONS.md`). All touch projects are now landscape: `iphone-se-land` 667×375, `iphone-15-land` 852×393, `small-land` 568×320, `pixel-7-land` 915×412, `tablet-land` 1024×768 (plus `desktop-chromium`). Still emulated Chromium, **not real devices**.
