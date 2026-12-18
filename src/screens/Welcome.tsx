@@ -1,4 +1,6 @@
 import { useState, type FormEvent } from 'react';
+import { LogoVertical } from '../components/Brand';
+import { BRAND } from '../data/brand';
 
 type Level = 'A1' | 'A2' | 'unspecified';
 const LEVELS: { value: Level; label: string; th: string }[] = [
@@ -21,7 +23,14 @@ export function Welcome({ onCreate, onBack }: { onCreate(input: { displayName?: 
   };
   return (
     <main className="page" id="main">
-      <div className="page-inner">
+      <div className="page-inner with-logo">
+        <div className="page-logo-col">
+          <LogoVertical className="welcome-logo" />
+          <div className="welcome-promise">
+            <p>{BRAND.promiseEn}</p>
+            <p lang="th">{BRAND.promiseTh}</p>
+          </div>
+        </div>
         <form className="ticket card" onSubmit={submit} style={{ display: 'grid', gap: 'var(--s5)' }}>
           <div style={{ display: 'grid', gap: 'var(--s2)' }}>
             <span className="eyebrow">Learner card</span>

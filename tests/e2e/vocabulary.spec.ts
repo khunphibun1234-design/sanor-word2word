@@ -217,7 +217,7 @@ test.describe('Stage 2 Notice', () => {
   });
 
   test('axe: clue card and word card have no WCAG A/AA violations', async ({ page }) => {
-    test.skip(!['desktop-chromium', 'iphone-se-emu', 'small-320-emu'].includes(test.info().project.name), 'axe runs on three viewports');
+    test.skip(!['desktop-chromium', 'iphone-se-land', 'small-land'].includes(test.info().project.name), 'axe runs on three viewports');
     await page.addInitScript(FAKE_TTS);
     const axe = async (label: string) => {
       const r = await new AxeBuilder({ page: page as never }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();

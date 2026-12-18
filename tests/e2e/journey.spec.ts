@@ -38,7 +38,10 @@ const ROUND1 = { ...BASE, T08: 'orange-juice', T10: '35', T12: '15' };
  * are measured by their visible option label, which is the tap area.
  */
 const tapIssues: string[] = [];
+let shotNo = 0;
 async function checkTargets(page: Page, label: string) {
+  // SHOTS_DIR=<folder> saves a screenshot of every checked screen (for visual review; not part of the assertions).
+  if (process.env.SHOTS_DIR) await page.screenshot({ path: `${process.env.SHOTS_DIR}/${test.info().project.name}/${String(++shotNo).padStart(2, '0')}-${label.replace(/\W+/g, '-')}.png` });
   const bad = await page.evaluate(() => {
     const out: string[] = [];
     const vw = document.documentElement.clientWidth;

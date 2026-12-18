@@ -1,10 +1,12 @@
 import { BRAND, MAP01 } from '../data/brand';
+import { LogoMain } from '../components/Brand';
 import { STAGE_META, STAGES } from '../learning/cycle/wordLinkLife';
 
 export function Briefing({ onEnter }: { onEnter(): void }) {
   return (
     <main className="page" id="main">
       <div className="page-inner">
+        <LogoMain className="briefing-logo" />
         <section className="ticket card" style={{ display: 'grid', gap: 'var(--s4)' }}>
           <span className="eyebrow">
             {MAP01.label} · {MAP01.title}

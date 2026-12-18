@@ -38,7 +38,17 @@ test('no sideways scrolling on any Phase 02 screen', async ({ page }) => {
 
 test('HUD shows the brand and the full map title without truncation', async ({ page }) => {
   await newLearner(page);
-  for (const sel of ['.hud-titles .brand', '.hud-titles .map']) {
+  // Computers show the desktop logo instead of the brand text (the text stays for screen readers).
+  const logo = page.locator('.hud-logo');
+  const wide = await logo.isVisible();
+  if (wide) {
+    await expect(page.locator('.hud .mark')).toBeHidden();
+    expect((await logo.boundingBox())!.height).toBeGreaterThanOrEqual(36);
+  } else {
+    await expect(page.locator('.hud .mark')).toBeVisible();
+  }
+  await expect(page.locator('.hud-titles .brand')).toHaveText('SANOR WORD2WORD');
+  for (const sel of wide ? ['.hud-titles .map'] : ['.hud-titles .brand', '.hud-titles .map']) {
     const clipped = await page.locator(sel).evaluate((el) => el.scrollWidth > el.clientWidth + 1);
     expect(clipped, `${sel} is truncated`).toBe(false);
   }

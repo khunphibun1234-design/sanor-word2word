@@ -178,4 +178,4 @@ export function parseReportFile(text: string): { ok: true; report: LearnerReport
 }
 
 /** File name without personal data: the first 8 characters of the pseudonymous id and the date. */
-export const reportFileName = (r: LearnerReport) => `word2world-${r.learnerId.slice(0, 8)}-${r.generatedAt.slice(0, 10)}.json`;
+export const reportFileName = (r: LearnerReport) => `word2word-${r.learnerId.slice(0, 8)}-${r.generatedAt.slice(0, 10)}.json`;

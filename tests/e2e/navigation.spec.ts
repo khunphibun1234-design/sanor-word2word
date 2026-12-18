@@ -5,11 +5,13 @@ test.describe('shell navigation and stage locks', () => {
   test('new learner reaches the canteen with only Encounter open', async ({ page }) => {
     const errors = watchErrors(page);
     await page.goto('/');
-    await expect(page).toHaveTitle('Welcome · SANOR WORD2WORLD');
-    await expect(page.getByRole('heading', { level: 1 })).toContainText('WORD2WORLD');
-    await expect(page.getByText('Pair & Speak Adventure', { exact: true })).toBeVisible();
+    await expect(page).toHaveTitle('Welcome · SANOR WORD2WORD');
+    await expect(page.getByRole('heading', { level: 1 })).toContainText('WORD2WORD');
+    // The subtitle is painted in the owner's splash art; the heading carries it for screen readers.
+    await expect(page.getByRole('heading', { level: 1 })).toContainText('Pair & Speak Adventure');
+    await expect(page.locator('.splash-img')).toBeVisible();
     await newLearner(page);
-    await expect(page).toHaveTitle('School Canteen · SANOR WORD2WORLD');
+    await expect(page).toHaveTitle('School Canteen · SANOR WORD2WORD');
     await expect(page.getByTestId('stage-caption')).toHaveText('Stage 1 of 7 · Encounter · SANOR: Stimulate');
     for (const [n, label] of [[2, 'Notice'], [3, 'Retrieve'], [4, 'Build'], [5, 'Personalise'], [6, 'Interact'], [7, 'Transfer']] as const) {
       await expect(page.getByRole('button', { name: `Stage ${n}, ${label}, locked` })).toBeVisible();

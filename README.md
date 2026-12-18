@@ -1,4 +1,4 @@
-# SANOR WORD2WORLD: Pair & Speak Adventure
+# SANOR WORD2WORD: Pair & Speak Adventure
 
 **From Words to the Real World**
 
@@ -10,7 +10,11 @@ This repository contains the **Map 01: School Canteen — Lunch Mission** vertic
 
 The authoritative specification is [`CLAUDE_MASTER_BUILD_PROMPT_SANOR_WORD2WORLD.md`](CLAUDE_MASTER_BUILD_PROMPT_SANOR_WORD2WORLD.md).
 
-## Current status: Phase 10 (Final QA, build 0.10.0), awaiting the Final Acceptance Gate
+## Current status: build 0.12.0, Map 01 vertical slice accepted (Phase 10); landscape-only play; owner's brand artwork
+
+Learner screens are played **sideways (landscape)**: on a phone held upright the game asks the learner to turn it There is no portrait escape (owner's decision; WCAG 1.3.4 is not met, see `docs/KNOWN-LIMITATIONS.md` B12). The Teacher Dashboard works either way.
+
+The game is named **SANOR WORD2WORD** (owner's decision in 0.12.0, replacing the specification's WORD2WORLD; see `docs/DECISIONS.md`). Internal storage keys keep the old `sanor-word2world` prefix so saved progress is not lost. The owner's master artwork is in `design/brand/`.
 
 **Live site:** https://khunphibun1234-design.github.io/sanor-word2word/ (GitHub Pages, one-phone and two-phone play).
 Final QA documents: [`docs/QA-RESULTS.md`](docs/QA-RESULTS.md) (all test runs and the device matrix), [`docs/KNOWN-LIMITATIONS.md`](docs/KNOWN-LIMITATIONS.md), [`docs/ALIGNMENT-MATRIX.md`](docs/ALIGNMENT-MATRIX.md), [`docs/CONTENT-AUDIT.md`](docs/CONTENT-AUDIT.md), [`docs/DELIVERABLES.md`](docs/DELIVERABLES.md).
@@ -38,7 +42,7 @@ npm run typecheck    # TypeScript strict mode, no emit
 npm test             # unit + integration tests (Vitest, jsdom)
 npm run e2e          # end-to-end tests (Playwright) against the production build; run `npm run build` first
 npm run verify       # all of the above in order
-npm run icons        # regenerate PNG app icons from public/icons/icon.svg
+npm run icons        # build web-sized logos, splash art and app icons from design/brand/
 npm run build:edge   # bundle the `pair` Edge Function into supabase/functions/pair/dist/index.js
 npm run e2e:pair     # two-browser pairing E2E against a local test server (builds into dist-pairtest/)
 ```

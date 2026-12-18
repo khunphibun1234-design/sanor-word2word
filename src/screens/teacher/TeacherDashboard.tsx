@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { BRAND } from '../../data/brand';
+import { LogoDesktop, LogoMain } from '../../components/Brand';
 import { useApp } from '../../app/store';
 import { CRITERION, meetsCriterion, RUBRIC, type RubricDimension, type RubricScores } from '../../assessment/rubric';
 import { EVIDENCE_MODES, type EvidenceMode } from '../../assessment/speakingEvidence';
@@ -18,7 +20,7 @@ const IMPORT_TEXT: Record<ImportOutcome['result'], string> = {
   'roster-full': `not added: the dashboard holds ${D.MAX_LEARNERS} learners`,
   TOO_LARGE: 'refused: file too large',
   NOT_JSON: 'refused: not a learner file',
-  NOT_A_REPORT: 'refused: not a SANOR WORD2WORLD learner file',
+  NOT_A_REPORT: 'refused: not a SANOR WORD2WORD learner file',
   INVALID: 'refused: the file is damaged or changed',
 };
 const ASSESS_ERROR: Record<D.AssessmentError, string> = {
@@ -57,6 +59,7 @@ function TeacherGate({ onBack, backLabel }: { onBack(): void; backLabel: string 
   const [error, setError] = useState<string | null>(null);
   return (
     <section className="card ticket" data-testid="teacher-gate" data-mode={hasPin ? 'unlock' : 'setup'}>
+      <LogoDesktop className="teacher-logo" />
       <span className="eyebrow">For teachers</span>
       <h1 tabIndex={-1} data-autofocus>
         Teacher Dashboard
@@ -159,6 +162,7 @@ function Dashboard({ onBack, backLabel }: { onBack(): void; backLabel: string })
       <section className="card ticket no-print" data-testid="teacher-dashboard">
         <div className="teacher-top">
           <div>
+            <LogoDesktop className="teacher-logo" />
             <span className="eyebrow">Map 01 · School Canteen</span>
             <h1 tabIndex={-1} data-autofocus>
               Teacher Dashboard
@@ -191,7 +195,7 @@ function Dashboard({ onBack, backLabel }: { onBack(): void; backLabel: string })
               }}
             />
           </label>
-          <button type="button" className="btn btn-ghost" onClick={() => downloadText(`word2world-class-${new Date().toISOString().slice(0, 10)}.csv`, D.toCsv(rows, { includeNames: csvNames && t.showNames }), 'text/csv')} data-testid="export-csv" disabled={rows.length === 0}>
+          <button type="button" className="btn btn-ghost" onClick={() => downloadText(`word2word-class-${new Date().toISOString().slice(0, 10)}.csv`, D.toCsv(rows, { includeNames: csvNames && t.showNames }), 'text/csv')} data-testid="export-csv" disabled={rows.length === 0}>
             Export CSV ({rows.length})
           </button>
           <button type="button" className="btn btn-ghost" onClick={() => setPrinting('class')} data-testid="print-class" disabled={rows.length === 0}>
@@ -584,7 +588,8 @@ function RubricForm({ l }: { l: D.TeacherLearner }) {
 function ClassPrint({ rows, label }: { rows: D.TeacherLearner[]; label: (l: D.TeacherLearner) => string }) {
   return (
     <article className="report">
-      <h2 className="report-title">SANOR WORD2WORLD · Map 01 class list · {new Date().toLocaleDateString('en-GB')}</h2>
+      <LogoMain className="report-logo" decorative />
+      <h2 className="report-title">{BRAND.name} · Map 01 class list · {new Date().toLocaleDateString('en-GB')}</h2>
       <table className="teacher-table print-table">
         <thead>
           <tr>

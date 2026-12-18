@@ -28,7 +28,7 @@ interface Phone {
 
 /** A phone at Stage 6 with its own personal card. Console errors fail the test (allowed: going offline on purpose). */
 async function phone(browser: Browser, name: string, note: string): Promise<Phone> {
-  const ctx = await browser.newContext({ viewport: { width: 393, height: 852 }, isMobile: true, hasTouch: true });
+  const ctx = await browser.newContext({ viewport: { width: 852, height: 393 }, isMobile: true, hasTouch: true });
   const page = await ctx.newPage();
   const errors: string[] = [];
   page.on('console', (m) => m.type() === 'error' && !/ERR_INTERNET_DISCONNECTED|ERR_NETWORK_CHANGED|Failed to load resource/.test(m.text()) && errors.push(m.text()));

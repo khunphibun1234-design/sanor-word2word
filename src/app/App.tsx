@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useLayoutEffect } from 'react';
 import { AppCrash, ErrorBoundary, Loading } from '../components/ErrorBoundary';
+import { RotateNotice } from '../components/RotateNotice';
 import { Toast } from '../components/Toast';
 import { BRAND } from '../data/brand';
 import type { Settings } from '../data/schemas';
@@ -9,6 +10,7 @@ import { ReportScreen } from '../screens/report/ReportScreen';
 import { ResetOffered } from '../screens/ResetOffered';
 import { Splash } from '../screens/Splash';
 import { Welcome } from '../screens/Welcome';
+import { usePortraitTouch } from './orientation';
 import { SCREEN_META } from './screens';
 import { useApp } from './store';
 
@@ -50,6 +52,10 @@ export function App() {
 
   useRootSettings(data.settings);
 
+  // Landscape-only play for learners (owner decision); the Teacher Dashboard works either way.
+  const portraitTouch = usePortraitTouch();
+  const askToRotate = portraitTouch && screen !== 'teacher';
+
   // Title + move focus to the new screen's heading so keyboard and screen-reader users land in the right place.
   useEffect(() => {
     document.title = `${SCREEN_META[screen].title} · ${BRAND.name}`;
@@ -62,7 +68,7 @@ export function App() {
 
   let body;
   let inGame = false;
-  if (boot === 'loading') body = <Loading label="Loading SANOR WORD2WORLD…" />;
+  if (boot === 'loading') body = <Loading label={`Loading ${BRAND.name}…`} />;
   else if (boot === 'resetOffered') body = <ResetOffered reason={app.resetReason ?? 'invalid'} onAccept={app.acceptReset} />;
   else {
     const toGame = () => app.go(data.learner ? (data.briefingAcknowledged ? 'explore' : 'briefing') : 'splash');
@@ -112,7 +118,9 @@ export function App() {
 
   return (
     <ErrorBoundary fallback={() => <AppCrash onReload={() => window.location.reload()} />}>
+      {askToRotate && <RotateNotice />}
       <a
+        hidden={askToRotate}
         className="skip-link"
         href="#main"
         onClick={(e) => {
@@ -127,7 +135,7 @@ export function App() {
       >
         Skip to main content
       </a>
-      <div className="frame" data-screen={screen} data-boot={boot}>
+      <div className="frame" data-screen={screen} data-boot={boot} inert={askToRotate} aria-hidden={askToRotate || undefined}>
         {body}
         {!inGame && <Toast notice={app.notice} onDismiss={app.dismissNotice} />}
       </div>

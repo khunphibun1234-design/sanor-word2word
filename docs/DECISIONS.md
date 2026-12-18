@@ -220,3 +220,32 @@ The project owner authorised deploying the game to the web ("deploy ตัวเ
 ## Final Acceptance Gate answer (2026-12-17)
 
 The project owner accepted the Map 01 vertical slice at the status reported in Phase 10 and authorised committing and pushing `phase-10-final-qa`, merging it into `main` and the automatic deploy ("อนุญาตให้ commit และ push branch phase-10-final-qa แล้ว merge เข้า main (ซึ่งจะ deploy ขึ้นเว็บอัตโนมัติ) และรับ Map 01 vertical slice ตามสถานะที่รายงานครับ"). Open items remain as listed in `KNOWN-LIMITATIONS.md` (real-device tests, live two-phone test, Thai and rubric reviews, recorded audio).
+
+## Landscape-only play (2026-12-17, owner's decision, build 0.11.0)
+
+The project owner asked for the game to be landscape ("ต้องการให้เป็นแนวนอนครับ") and chose **landscape only** for **all learner screens** (the Teacher Dashboard works either way). This replaces the specification's line "Support portrait and landscape, but optimise the first-run learning flow for portrait mobile" (§ Responsive UI); it is the owner's informed decision.
+
+| Decision | Reason |
+|---|---|
+| On a touch screen held upright, learner screens are covered by "Turn your phone sideways / หมุนโทรศัพท์เป็นแนวนอน"; the game behind is `inert` and hidden from screen readers. Turning the device continues where the learner was | A web page cannot turn the screen itself on iPhone Safari (no orientation lock for normal pages), so the game asks |
+| Detection: `(orientation: portrait) and (pointer: coarse)` | Desktop browsers (mouse or trackpad) are never blocked, whatever the window shape |
+| Installed app: manifest `orientation: landscape` | Opens sideways from the home screen where the system supports it |
+| ~~Accessibility exception: "I can’t turn my device" and an Accessibility switch allowed upright play~~ **Removed in 0.12.0 (owner's decision, 2026-12-18: "เอาออก").** There is no portrait escape: a learner who cannot turn the device cannot play the learner screens | **WCAG 2.1 SC 1.3.4 Orientation (level AA) is not met.** Learners with a mounted device or a motor impairment that stops them turning the phone are excluded. I advised keeping the escape; the owner chose to remove it. Recorded in KNOWN-LIMITATIONS B12 |
+| Landscape layout for short screens (height ≤ 500 px): header in two thin rows (brand + tools; seven stops + caption + XP), mission panel 32 % wide (min 220 px), screens without a panel use the full width | The three-row header took about 40 % of a 375 px-tall phone |
+| E2E projects: all touch projects are landscape (667×375, 852×393, 568×320, 915×412, iPad 1024×768); the upright notice has its own spec | Tests follow the supported orientation |
+
+## Brand: SANOR WORD2WORD and the owner's artwork (2026-12-18, owner's decision, build 0.12.0)
+
+The owner supplied five brand images (main logo, app-icon shield, vertical logo, splash screen, desktop logo), all spelling the name **WORD2WORD**. Asked whether to keep the specification's name, the owner chose **"เปลี่ยนเป็น WORD2WORD ทั้งเกม"**. This **replaces the specification's brand lock** (line 7: "The official name is SANOR WORD2WORLD, not 'SANOR Word2Word'", and line 1573: "Do not rename it to Word2Word"). It is the owner's informed decision.
+
+| Decision | Reason |
+|---|---|
+| Every visible name is now **SANOR WORD2WORD** (`BRAND.name`): tab titles, splash, HUD, loading text, rotate notice, learner report, Teacher Dashboard, class print, PWA name and short name, `index.html` | Owner's choice above; one constant keeps the name consistent |
+| File names follow the name: `word2word-<id>-<date>.json` (learner file), `word2word-class-<date>.csv`, `sanor-word2word-old-progress.json` | "the whole game" includes downloaded files |
+| **Kept unchanged on purpose:** storage keys and database name (`sanor-word2world:*`, `sanor-word2world-audio`), the learner-file kind `sanor-word2world.learner-report`, the npm package name and the repository/Pages path | Renaming them would lose every learner's saved progress and recordings on their device and make files already given to teachers unreadable. They are internal and never shown to learners |
+| The tagline stays *From Words to the Real World* | Not part of the owner's request; it still describes the goal |
+| Master artwork kept in `design/brand/` (not served). `npm run icons` builds web sizes: WebP logos (35–100 KB each), splash art at 960 and 1600 px (84 and 162 KB), PWA icons 192/512, a maskable icon (shield inside the 80 % safe circle on #06473F), Apple touch icon and a 48 px favicon | The originals are 1–2.5 MB each; the PWA precache grows by about 0.8 MB, not 8 MB |
+| **Splash:** the art fills the screen (cover); on screens squarer than 3:2 (tablets) the whole art is shown over a blurred copy, so the two students are never cut off. A real button sits exactly on the painted "Tap to Start" pill and reads **Start** or **Continue, <name>**; the heading and the promise are kept for screen readers | Painted text cannot change for a returning learner and is not a control; the real button is keyboard- and screen-reader-accessible and at least 44 px tall |
+| **Where each logo appears:** shield in the HUD (phones/tablets), the rotate notice and the loading screen; desktop logo in the HUD on computers (width ≥ 1100 px and height > 600 px) and on the Teacher Dashboard; vertical logo beside the learner card on Welcome (with the learning promise); main logo above the Briefing, on the learner report (screen and print) and on the class print | Each format where it fits: square mark for small bars, horizontal for wide bars, vertical for a side column, main for page headers |
+| Logos carry the alt text "SANOR WORD2WORD" unless the same name is already next to them in text | Screen readers hear the name once |
+

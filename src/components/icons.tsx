@@ -52,14 +52,3 @@ export const CheckIcon = (p: SVGProps<SVGSVGElement>) => (
     <path d="M5 12.5l4.5 4.5L19 7.5" />
   </svg>
 );
-
-/** WORD2WORLD mark: a speech bubble whose tail becomes a route line. */
-export const BrandMark = ({ size = 36 }: { size?: number }) => (
-  <svg className="mark" width={size} height={size} viewBox="0 0 48 48" aria-hidden="true" focusable="false">
-    <rect x="2" y="2" width="44" height="44" rx="13" fill="#087466" />
-    <path d="M12 14h24a4 4 0 0 1 4 4v9a4 4 0 0 1-4 4H22l-7 6v-6h-3a4 4 0 0 1-4-4v-9a4 4 0 0 1 4-4z" fill="#FFFAF0" />
-    <circle cx="17" cy="22.5" r="2.4" fill="#F4BA45" />
-    <path d="M21 22.5h6" stroke="#06473F" strokeWidth="2.4" strokeLinecap="round" strokeDasharray="0.1 4.2" />
-    <circle cx="31" cy="22.5" r="2.4" fill="#EE7B45" />
-  </svg>
-);

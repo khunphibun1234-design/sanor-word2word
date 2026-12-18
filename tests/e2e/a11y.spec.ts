@@ -12,7 +12,7 @@ async function axe(page: Page, label: string) {
 
 test.describe('accessibility', () => {
   test('axe: splash, welcome, briefing, canteen, dialogs', async ({ page }) => {
-    test.skip(!['desktop-chromium', 'iphone-se-emu', 'small-320-emu'].includes(test.info().project.name), 'axe runs on three viewports');
+    test.skip(!['desktop-chromium', 'iphone-se-land', 'small-land'].includes(test.info().project.name), 'axe runs on three viewports');
     await page.goto('/');
     await axe(page, 'splash');
     await page.getByRole('button', { name: 'Start' }).click();
@@ -40,7 +40,7 @@ test.describe('accessibility', () => {
   });
 
   test('high contrast mode keeps every screen free of axe contrast failures', async ({ page }) => {
-    test.skip(test.info().project.name !== 'iphone-se-emu', 'one viewport is enough');
+    test.skip(test.info().project.name !== 'iphone-se-land', 'one viewport is enough');
     await page.goto('/');
     await page.evaluate(() => {
       const s = { schemaVersion: 1, appVersion: '0.2.0', contentVersion: 'map01-c0.1', learner: null, session: null, briefingAcknowledged: false,

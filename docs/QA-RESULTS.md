@@ -2,6 +2,36 @@
 
 Every row records what was actually run. "Emulated" means Chromium with a phone-sized viewport, touch and a mobile user agent. **It is not a real device.**
 
+## Brand: SANOR WORD2WORD and the owner's artwork; no portrait escape (build 0.12.0, content map01-c0.3, 2026-12-18)
+
+Owner's decisions: rename to SANOR WORD2WORD, use the five supplied images, remove "I can’t turn my device" (see `DECISIONS.md`). Emulated Chromium, **not real devices**.
+
+| Check | Command | Result |
+|---|---|---|
+| Type check | `npm run typecheck` | Pass |
+| Unit + integration | `npm test` | **265 passed** (one assertion narrowed: "no `<img>` on the splash" became "no image injected from the nickname; only brand art") |
+| Full E2E, 6 projects | `npm run build && npx playwright test --trace off` | First run: 454 passed, 49 skipped, **7 failed**: the splash subtitle test (5 projects; the subtitle is now painted in the art) and the desktop HUD brand-text test (the desktop logo replaces the text). Both tests updated |
+| Re-run of the changed specs, 6 projects | `navigation`, `responsive`, `orientation`, `journey` | **106 passed**, 20 skipped, 0 failed |
+| Two phones | `npm run e2e:pair` | **4 passed** |
+| Orientation | `orientation.spec.ts` test 2 | Rewritten: the notice has no button and the Accessibility dialog has no portrait switch |
+| Precache | `vite build` | 29 entries, 2793 KiB (logos and splash as WebP) |
+
+Visual review (screenshots at 852×393, 568×320, 1024×768 and 1280×800): the splash art fills the screen and the real Start / "Continue, Ploy" button sits on the painted pill at every size. On the 4:3 tablet the whole art shows over a blurred copy. HUD shield on phones; desktop logo in the HUD at 1280×800. Vertical logo beside the learner card on Welcome. Main logo above the Briefing. Desktop logo on the Teacher Dashboard. Shield on the rotate notice.
+
+## Landscape-only play (build 0.11.0, content map01-c0.3, 2026-12-17)
+
+Owner's decision after acceptance: learner screens are played sideways (see `DECISIONS.md`). All touch projects are now landscape: `iphone-se-land` 667×375, `iphone-15-land` 852×393, `small-land` 568×320, `pixel-7-land` 915×412, `tablet-land` 1024×768 (plus `desktop-chromium`). Still emulated Chromium, **not real devices**.
+
+| Check | Command | Result |
+|---|---|---|
+| Type check | `npm run typecheck` | Pass |
+| Unit + integration | `npm test` | **265 passed** |
+| E2E, 6 projects | `npm run e2e` | **461 passed, 49 skipped, 0 failed** (7.1 min). Skips +19 against Phase 10: the 4 new orientation tests run on one project only (+20); one scene test that used to skip now has a single marker to tap (−1) |
+| Orientation (new `orientation.spec.ts`) | as above | 4 passed: upright phone → notice, game inert, axe clean, turning sideways continues and keeps typed text; "I can’t turn my device" remembered after reload, Accessibility switch turns it off; Teacher Dashboard works upright; manifest `orientation: landscape`; a desktop browser in a tall window is never blocked |
+| Scenario-1 journey + tap targets | `journey.spec.ts` | Pass on all 6 landscape projects |
+| Two browsers (local server), phones held sideways | `npm run e2e:pair` | **4 passed** |
+| Visual review | screenshots of every journey screen at 568×320, 667×375 and 852×393 | Header now ~95 px instead of ~150 px on a 375 px-tall phone; Summary and Speaking evidence use the full width. At 568×320 (the smallest) Retrieve and Build need a short scroll to reach Check |
+
 ## Phase 10: Final QA (build 0.10.0, content map01-c0.3, 2026-12-17)
 
 Environment: Linux build container, Node 22, Playwright 1.63 with its bundled Chromium (6 projects: `desktop-chromium` 1280×800, `iphone-se-emu` 375×667, `iphone-15-emu` 393×852, `small-320-emu` 320×640, `pixel-7-emu` 412×915, `landscape-phone-emu` 844×390). **Every "phone" is emulated Chromium, not a real device, and never WebKit/Safari.** The live site (GitHub Pages) was reachable from this container in Phase 10; the Supabase project was not.
@@ -57,7 +87,7 @@ Environment: Linux build container, Node 22, Playwright 1.63 with its bundled Ch
 
 **Manual checklist for the owner** (live site, about 20 minutes per phone). Please note the phone model, iOS/Android version, browser, orientation and pass/fail for each line:
 
-1. Open the site; the splash and the 3D canteen appear (no blank screen). Rotate the phone: nothing is cut off.
+1. Open the site holding the phone upright: "Turn your phone sideways" appears. Turn it sideways: the splash appears, then the 3D canteen (no blank screen); nothing is cut off, and nothing is hidden by the notch. (From build 0.11.0.)
 2. Drag to look around; pinch to zoom; tap a marker; open "Object list".
 3. Open a word card and tap the sound button: you hear the word (first tap after opening the page). Note whether it says "British English" or names another voice.
 4. Check that buttons at the bottom are not hidden behind the home bar (iPhone) and the top bar is below the notch.

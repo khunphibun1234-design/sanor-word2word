@@ -25,6 +25,6 @@ export default defineConfig({
     },
   ],
   projects: [
-    { name: 'two-phones-emu', use: { browserName: 'chromium', viewport: { width: 393, height: 852 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1 } },
+    { name: 'two-phones-emu', use: { browserName: 'chromium', viewport: { width: 852, height: 393 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1 } },
   ],
 });
