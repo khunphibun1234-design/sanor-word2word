@@ -5,11 +5,17 @@
  *
  * Text rules (see docs/CONTENT-AUDIT.md):
  * - British English, A1–A2, typographic apostrophe (’) in display text.
- * - Examples W01–W10 are the locked examples from spec §4.2, unchanged.
+ * - STEP 02 (map01-c0.4): the card examples W01–W10 and their Thai come from the vocabulary master
+ *   (`vocabularyMaster.ts`, `core`), the owner-approved STEP 02 §9 examples. The spec §4.2 originals are listed
+ *   in docs/SWW-STEP02-CONTENT-CHANGELOG.md. Word IDs and target words are unchanged.
  * - Thai example translations are support text, not assessed.
  */
 import { z } from 'zod';
 import { menuItemSchema, MENU_DATA, type MenuItem } from './menu';
+import { masterRecord } from './vocabularyMaster';
+
+/** Card example and its Thai, from the vocabulary master (single source). */
+const core = (id: string) => ({ example: masterRecord(id).core.en, exampleTh: masterRecord(id).core.th });
 
 export type { MenuItem };
 import { SCENE_OBJECT_IDS, type SceneObjectId } from '../../game3d/assets/manifest';
@@ -72,19 +78,23 @@ export const contentSchema = z
 export type Map01Content = z.infer<typeof contentSchema>;
 
 const RAW = {
-  contentVersion: 'map01-c0.3',
+  contentVersion: 'map01-c0.4',
   budgetBaht: 50,
   words: [
-    { id: 'W01', en: 'menu', th: 'รายการอาหาร', pos: 'noun', syllables: ['men', 'u'], stress: 0, example: 'Can I see the menu?', exampleTh: 'ขอดูรายการอาหารได้ไหม', sceneObjectId: 'menu-board', audioKey: 'w01-menu', clue: 'A big board shows all the food you can buy today.' },
-    { id: 'W02', en: 'rice', th: 'ข้าว', pos: 'noun', syllables: ['rice'], stress: 0, example: 'I’d like rice, please.', exampleTh: 'ขอข้าวด้วยครับ/ค่ะ', sceneObjectId: 'rice-tray', audioKey: 'w02-rice', clue: 'A tray of hot white rice. Most meals come with it.' },
-    { id: 'W03', en: 'noodles', th: 'ก๋วยเตี๋ยว/เส้น', pos: 'noun', syllables: ['noo', 'dles'], stress: 0, example: 'Do you have noodles?', exampleTh: 'มีก๋วยเตี๋ยวไหม', sceneObjectId: 'noodle-bowl', audioKey: 'w03-noodles', clue: 'A bowl of hot soup with long, thin pieces in it.' },
-    { id: 'W04', en: 'water', th: 'น้ำ', pos: 'noun', syllables: ['wa', 'ter'], stress: 0, example: 'Can I have water?', exampleTh: 'ขอน้ำได้ไหม', sceneObjectId: 'water-fridge', audioKey: 'w04-water', clue: 'Cold bottles in the fridge. You drink it every day.' },
-    { id: 'W05', en: 'chicken', th: 'ไก่', pos: 'noun', syllables: ['chick', 'en'], stress: 0, example: 'I’d like chicken and rice.', exampleTh: 'ขอไก่กับข้าวครับ/ค่ะ', sceneObjectId: 'chicken-tray', audioKey: 'w05-chicken', clue: 'Fried pieces of meat from a bird that says “cluck”.' },
-    { id: 'W06', en: 'spicy', th: 'เผ็ด', pos: 'adjective', syllables: ['spi', 'cy'], stress: 0, example: 'Is it spicy?', exampleTh: 'เผ็ดไหม', sceneObjectId: 'chilli-sign', audioKey: 'w06-spicy', clue: 'A red chilli sign. This food may burn your mouth!' },
-    { id: 'W07', en: 'order', th: 'สั่งอาหาร', pos: 'verb', syllables: ['or', 'der'], stress: 0, example: 'Are you ready to order?', exampleTh: 'พร้อมสั่งอาหารหรือยัง', sceneObjectId: 'order-ticket', audioKey: 'w07-order', clue: 'The vendor writes what each student asks for on a ticket.' },
-    { id: 'W08', en: 'price', th: 'ราคา', pos: 'noun', syllables: ['price'], stress: 0, example: 'What is the price?', exampleTh: 'ราคาเท่าไร', sceneObjectId: 'price-label', audioKey: 'w08-price', clue: 'A label with a number and the word “baht”.' },
-    { id: 'W09', en: 'change', th: 'เงินทอน', pos: 'noun', syllables: ['change'], stress: 0, example: 'Here is your change.', exampleTh: 'นี่เงินทอนของคุณ', sceneObjectId: 'change-tray', audioKey: 'w09-change', clue: 'Coins the vendor gives back when you pay too much.' },
-    { id: 'W10', en: 'enough', th: 'เพียงพอ', pos: 'determiner', syllables: ['e', 'nough'], stress: 1, example: 'Is 50 baht enough?', exampleTh: '50 บาทพอไหม', sceneObjectId: 'budget-card', audioKey: 'w10-enough', clue: 'Your card says 50 baht. Can you buy lunch with it?' },
+    { id: 'W01', en: 'menu', th: 'รายการอาหาร', pos: 'noun', syllables: ['men', 'u'], stress: 0, ...core('W01'), sceneObjectId: 'menu-board', audioKey: 'w01-menu', clue: 'A big board shows all the food you can buy today.' },
+    // STEP 02: the old clue named the target word ("A tray of hot white rice"), which gave the answer away.
+    { id: 'W02', en: 'rice', th: 'ข้าว', pos: 'noun', syllables: ['rice'], stress: 0, ...core('W02'), sceneObjectId: 'rice-tray', audioKey: 'w02-rice', clue: 'Small white grains on a big tray. Most Thai meals come with it.' },
+    { id: 'W03', en: 'noodles', th: 'เส้นก๋วยเตี๋ยวหรืออาหารประเภทเส้น', pos: 'noun', syllables: ['noo', 'dles'], stress: 0, ...core('W03'), sceneObjectId: 'noodle-bowl', audioKey: 'w03-noodles', clue: 'A bowl of hot soup with long, thin pieces in it.' },
+    // STEP 02: "it" now clearly refers to the drink, not to the bottles.
+    { id: 'W04', en: 'water', th: 'น้ำดื่ม', pos: 'noun', syllables: ['wa', 'ter'], stress: 0, ...core('W04'), sceneObjectId: 'water-fridge', audioKey: 'w04-water', clue: 'You drink it every day. There are cold bottles of it in the fridge.' },
+    { id: 'W05', en: 'chicken', th: 'เนื้อไก่', pos: 'noun', syllables: ['chick', 'en'], stress: 0, ...core('W05'), sceneObjectId: 'chicken-tray', audioKey: 'w05-chicken', clue: 'Fried pieces of meat from a bird that says “cluck”.' },
+    { id: 'W06', en: 'spicy', th: 'เผ็ด', pos: 'adjective', syllables: ['spi', 'cy'], stress: 0, ...core('W06'), sceneObjectId: 'chilli-sign', audioKey: 'w06-spicy', clue: 'A red chilli sign. This food may burn your mouth!' },
+    // STEP 02: the clue now points at the action (asking for food), the target sense of the verb.
+    { id: 'W07', en: 'order', th: 'สั่งอาหาร', pos: 'verb', syllables: ['or', 'der'], stress: 0, ...core('W07'), sceneObjectId: 'order-ticket', audioKey: 'w07-order', clue: 'Students tell the vendor what food they want. The vendor writes it on a ticket.' },
+    { id: 'W08', en: 'price', th: 'ราคา', pos: 'noun', syllables: ['price'], stress: 0, ...core('W08'), sceneObjectId: 'price-label', audioKey: 'w08-price', clue: 'A label with a number and the word “baht”.' },
+    // STEP 02: "when you pay too much" suggested a mistake; change is normal when you pay with a bigger note.
+    { id: 'W09', en: 'change', th: 'เงินทอน', pos: 'noun', syllables: ['change'], stress: 0, ...core('W09'), sceneObjectId: 'change-tray', audioKey: 'w09-change', clue: 'Coins the vendor gives back to you after you pay with a bigger note.' },
+    { id: 'W10', en: 'enough', th: 'พอ, เพียงพอ', pos: 'determiner', syllables: ['e', 'nough'], stress: 1, ...core('W10'), sceneObjectId: 'budget-card', audioKey: 'w10-enough', clue: 'Your card says 50 baht. Can you buy lunch with it?' },
   ],
   patterns: [
     { id: 'P01', frame: 'I’d like ___, please.', function: 'order food or drink', coreVisible: true },

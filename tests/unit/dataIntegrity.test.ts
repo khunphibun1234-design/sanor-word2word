@@ -169,7 +169,8 @@ describe('First attempt and unaided performance (Retrieve)', () => {
     finishRetrieve(app);
     const r = report(app);
     expect(r.retrieval).toMatchObject({ words: 10, attempted: 10, firstCorrect: 10, firstUnaided: 10 });
-    expect(r.retrieval.items).toEqual({ total: 15, firstCorrect: 15, firstUnaided: 15 });
+    // STEP 01.2 (GPT-F02): items also report attempted, unanswered and latest correct.
+    expect(r.retrieval.items).toEqual({ total: 15, attempted: 15, unanswered: 0, firstCorrect: 15, firstUnaided: 15, latestCorrect: 15 });
   });
 
   it('DATA-046 an item never answered is not counted as wrong', () => {
@@ -590,6 +591,7 @@ function asV7(v8: Record<string, unknown>, patch: (s: Record<string, any>) => vo
   delete s.evidenceAudit;
   delete s.pair.history; // schema v9 fields did not exist at v7
   delete s.pair.historyCoverage;
+  delete s.pair.historyRetired; // STEP 01.2 (schema v10) field: a true v7 state has none
   for (const v of Object.values(s.vocabulary as Record<string, Record<string, unknown>>)) delete v.firstRetrievalUnaided;
   for (const w of Object.values(s.review.words as Record<string, { reviews: { step: string; correct: unknown }[] }>))
     for (const e of w.reviews) if (e.step === 'immediate') e.correct = true; // v7 wrote true for every word
@@ -638,7 +640,7 @@ describe('Historical data migration (schema v7 → v8)', () => {
     for (const k of ['transfer', 'reflections', 'review', 'speaking']) delete v4[k];
     v4.pair = { room: v4.pair.room, mission: v4.pair.mission };
     for (const v of Object.values(v4.vocabulary as Record<string, Record<string, unknown>>)) delete v.retainedAfterDelay;
-    expect(migrate(v4).schemaVersion).toBe(9);
+    expect(migrate(v4).schemaVersion).toBe(10); // STEP 01.2: current schema is 10
     expect(loadV7(v4).kind).toBe('loaded');
   });
 
@@ -791,7 +793,8 @@ describe('What learners and teachers read', () => {
     expect(exported.ok).toBe(true);
     const rep = exported.ok ? exported.report : report(app);
     const page = text(renderToStaticMarkup(createElement(ReportView, { report: rep, teacher: null, label: 'Learner' })));
-    expect(page).toContain(`first try without help ${rep.retrieval.firstUnaided}/${rep.retrieval.firstUnaidedKnown}`);
+    // STEP 02 owner decision: the report says "first time" (British wording) instead of "first try"; same numbers.
+    expect(page).toContain(`first time without help ${rep.retrieval.firstUnaided}/${rep.retrieval.firstUnaidedKnown}`);
     expect(page).toContain(`without help ${rep.build.firstUnaided}/${rep.build.attempted}`);
     expect(page).toContain(`mission ${rep.hints.interact} asked by the learner`);
     expect(page).toContain('one device, learner was Player 1');

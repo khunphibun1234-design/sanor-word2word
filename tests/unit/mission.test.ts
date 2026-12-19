@@ -145,7 +145,8 @@ describe('Mission lifecycle', () => {
       m = ok(M.confirm(m, 'Is it spicy?', T)).mission;
     }
     const r = ok(M.reveal(m, T));
-    expect(r.value).toBe('What would I like?');
+    // STEP 02 (map01-c0.4): T02 option now quotes what the vendor actually said (was 'What would I like?').
+    expect(r.value).toBe('What would you like?');
     expect(M.currentRound(r.mission).turns[1]).toMatchObject({ turnId: 'T02', closed: true, revealed: true });
     expect(M.openTurn(r.mission)?.turnId).toBe('T03');
   });

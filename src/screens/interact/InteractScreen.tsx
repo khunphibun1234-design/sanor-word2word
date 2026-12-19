@@ -273,7 +273,7 @@ function HintPanel({ level, turnId, muted }: { level: number; turnId: string; mu
               🔊 Listen to an example
             </button>
           </p>
-          <p className="muted">The example uses other food and numbers. Use the facts on your own card. Listen, then say it from memory.</p>
+          <p className="muted"><strong>Example only:</strong> it uses other food and numbers. Use the facts on your own card. Listen, then say it from memory.</p>
           {caption && (caption.state === 'muted' || caption.state === 'unavailable') && <p>Transcript: “{caption.text}”</p>}
         </>
       )}

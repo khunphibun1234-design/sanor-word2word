@@ -10,15 +10,16 @@ import { ChoiceGroup } from './ChoiceGroup';
 const CORE = MAP01_CONTENT.patterns.filter((p) => p.coreVisible);
 const EXAMPLES: Record<string, string> = {
   P01: 'I’d like chicken and rice, please.',
-  P02: 'Can I have water?',
+  P02: 'Can I have some water, please?', // STEP 02: matches build task B02
   P03: 'How much is the noodle soup?',
   P04: 'How much is it?',
-  P05: 'Do you have noodles?',
+  P05: 'Do you have any noodles?', // STEP 02: matches build task B05
   P06: 'Is it spicy?',
 };
 
 const PROBLEM_TEXT: Record<B.BuildProblem, string> = {
-  'wrong-order': 'The words are right, but the order is not. Look at the pattern.',
+  // STEP 02.1 (GPT-F06): shown only when the learner has exactly the tiles of an accepted answer.
+  'wrong-order': 'You have all the words you need. Check the word order.',
   'extra-word': 'One word does not belong in this sentence. Take it out.',
   'missing-words': 'Some words are missing. Use more words from the bank.',
   'wrong-choice': 'That choice does not fit here. Read the sentence again.',

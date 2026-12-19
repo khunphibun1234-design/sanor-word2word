@@ -43,7 +43,7 @@ test.describe('Stage 1 Encounter', () => {
     // Opening a clue is not enough: the prediction must be answered.
     await pickFromList(page, 'menu-board');
     const clue = page.getByTestId('clue-dialog');
-    await expect(clue).toContainText('Can I see the menu?');
+    await expect(clue).toContainText('Can I see the menu, please?'); // STEP 02 example
     await expect(clue.locator('strong', { hasText: 'menu' }).first()).toBeVisible();
     await expect(clue.locator('[data-prediction]')).toHaveCount(4); // 3 meanings + not sure
     await closeClue(page);
@@ -86,7 +86,7 @@ test.describe('Stage 1 Encounter', () => {
     expect((await saved(page)).vocabulary).toEqual({});
     // §14 envelope and no personal data.
     for (const e of ev) {
-      expect(e.contentVersion).toBe('map01-c0.3');
+      expect(e.contentVersion).toBe('map01-c0.4'); // STEP 02: content version bumped
       expect(JSON.stringify(e)).not.toContain('Ploy');
     }
   });
@@ -111,7 +111,7 @@ test.describe('Stage 2 Notice', () => {
     await page.locator('.word-tile[data-word="W02"]').click();
     const card = page.getByTestId('word-card');
     await expect(card.getByTestId('thai-meaning')).toHaveText('ข้าว');
-    await expect(card).toContainText('I’d like rice, please.');
+    await expect(card).toContainText('I’d like some rice, please.');
     await expect(card.getByTestId('card-status')).toHaveAttribute('data-exposed', 'false');
 
     await card.getByTestId('listen-word').click();
@@ -120,9 +120,9 @@ test.describe('Stage 2 Notice', () => {
     // Slow replay of the example.
     await card.getByLabel('Slow').check();
     await card.getByTestId('listen-example').click();
-    await expect(card.getByTestId('audio-caption')).toContainText('Playing: “I’d like rice, please.”');
+    await expect(card.getByTestId('audio-caption')).toContainText('Playing: “I’d like some rice, please.”');
     const spoken = await page.evaluate(() => (window as unknown as { __spoken: string[] }).__spoken);
-    expect(spoken).toEqual(['en-GB|0.95|rice', 'en-GB|0.7|I’d like rice, please.']);
+    expect(spoken).toEqual(['en-GB|0.95|rice', 'en-GB|0.7|I’d like some rice, please.']);
 
     const ev = (await events(page)).filter((e) => e.stage === 'notice');
     expect(ev.map((e) => e.eventName)).toEqual(['word_card_opened', 'word_audio_played', 'word_audio_played']);

@@ -96,28 +96,38 @@ const RAW = {
   clozes: [
     { wordId: 'W01', text: 'Look at the ___. It shows all the food and the prices.', options: ['W01', 'W09', 'W06', 'W10'] },
     { wordId: 'W02', text: 'Chicken and ___ is 25 baht.', options: ['W02', 'W06', 'W10', 'W07'] },
-    { wordId: 'W03', text: 'I want noodle soup. Do you have ___?', options: ['W03', 'W09', 'W08', 'W06'] },
-    { wordId: 'W04', text: 'I’m thirsty. Can I have some ___?', options: ['W04', 'W09', 'W01', 'W08'] },
-    { wordId: 'W05', text: 'I don’t eat meat, so no ___ for me, please.', options: ['W05', 'W04', 'W10', 'W08'] },
+    // STEP 02: the old stem said "noodle soup" (it gave the answer away) and "Do you have any change?" was also
+    // correct with the old option W09. The new options cannot complete "any ___" grammatically.
+    { wordId: 'W03', text: 'I don’t want rice today. Do you have any ___?', options: ['W03', 'W08', 'W06', 'W10'] },
+    // STEP 02: "Can I have some change?" was also correct; W09 replaced by W06.
+    { wordId: 'W04', text: 'I’m thirsty. Can I have some ___?', options: ['W04', 'W06', 'W01', 'W08'] },
+    // STEP 02: "no water for me" was also grammatical; W04 replaced by W01.
+    { wordId: 'W05', text: 'I don’t eat meat, so no ___ for me, please.', options: ['W05', 'W01', 'W10', 'W08'] },
     { wordId: 'W06', text: 'This curry is very ___. I need some water!', options: ['W06', 'W10', 'W08', 'W01'] },
-    { wordId: 'W07', text: 'Are you ready to ___? What would you like?', options: ['W07', 'W09', 'W01', 'W08'] },
-    { wordId: 'W08', text: 'The ___ of the noodle soup is 20 baht.', options: ['W08', 'W06', 'W01', 'W07'] },
-    { wordId: 'W09', text: 'You paid 50 baht. Here is your ___: 20 baht.', options: ['W09', 'W08', 'W01', 'W06'] },
-    { wordId: 'W10', text: 'I only have 10 baht. Is that ___ for lunch?', options: ['W10', 'W06', 'W09', 'W08'] },
+    // STEP 02: "ready to change" (verb) was also grammatical; W09 replaced by W10.
+    { wordId: 'W07', text: 'Are you ready to ___? What would you like?', options: ['W07', 'W10', 'W01', 'W08'] },
+    // STEP 02: "The order of the noodle soup" was arguable; W07 replaced by W10.
+    { wordId: 'W08', text: 'The ___ of the noodle soup is 20 baht.', options: ['W08', 'W06', 'W01', 'W10'] },
+    // STEP 02: the old stem gave no price, so "20 baht" change could not be checked. Now 50 − 30 = 20.
+    { wordId: 'W09', text: 'Your lunch costs 30 baht. You pay with 50 baht. Here’s your ___: 20 baht.', options: ['W09', 'W08', 'W01', 'W06'] },
+    // STEP 02.1 (GPT-F08): "Is that change for lunch?" could be read as sensible (that = the coins), and "Is that ___"
+    // let a noun fit. The new frame needs a determiner before "money", so only "enough" is grammatical.
+    { wordId: 'W10', text: 'I only have 10 baht. I don’t have ___ money for lunch.', options: ['W10', 'W06', 'W08', 'W01'] },
   ],
   buildTasks: [
     {
       id: 'B01', kind: 'order', patternId: 'P01', goal: 'request',
-      situation: 'Order chicken and rice politely.', situationTh: 'สั่งข้าวไก่อย่างสุภาพ',
+      situation: 'Order chicken and rice politely.', situationTh: 'สั่งไก่กับข้าวอย่างสุภาพ',
       model: 'I’d like chicken and rice, please.', wordIds: ['W05', 'W02'], keywords: ['I’d like', 'please'],
       tokens: tk('I’d', 'like', 'chicken', 'and', 'rice', 'please'),
       accepted: [['t1', 't2', 't3', 't4', 't5', 't6'], ['t1', 't2', 't5', 't4', 't3', 't6']],
     },
     {
       id: 'B02', kind: 'missing', patternId: 'P02', goal: 'request',
-      situation: 'Ask for water.', situationTh: 'ขอน้ำ',
-      model: 'Can I have water?', wordIds: ['W04'], keywords: ['Can', 'I', 'water'],
-      frame: 'Can I ___ water?', options: ['have', 'has', 'having', 'to have'], answer: 'have',
+      // STEP 02: "Can I have water?" → polite, natural request with "some" and "please" (W04 is uncountable).
+      situation: 'Ask for some water politely.', situationTh: 'ขอน้ำอย่างสุภาพ',
+      model: 'Can I have some water, please?', wordIds: ['W04'], keywords: ['Can', 'I', 'water'],
+      frame: 'Can I ___ some water, please?', options: ['have', 'has', 'having', 'to have'], answer: 'have',
     },
     {
       id: 'B03', kind: 'order', patternId: 'P03', goal: 'price-question',
@@ -135,13 +145,15 @@ const RAW = {
     {
       id: 'B05', kind: 'order', patternId: 'P05', goal: 'availability-question',
       situation: 'Your first choice is noodles. Ask if the vendor has them.', situationTh: 'อยากได้ก๋วยเตี๋ยว ถามว่ามีไหม',
-      model: 'Do you have noodles?', wordIds: ['W03'], keywords: ['Do', 'have', 'noodles'],
-      tokens: tk('Do', 'you', 'have', 'noodles', 'does'),
-      accepted: [['t1', 't2', 't3', 't4']],
+      // STEP 02: model now "Do you have any noodles?". The tile "any" is added last (t6) so existing token ids keep
+      // their meaning; the shorter, still correct "Do you have noodles?" stays accepted (same function, same scoring).
+      model: 'Do you have any noodles?', wordIds: ['W03'], keywords: ['Do', 'have', 'noodles'],
+      tokens: tk('Do', 'you', 'have', 'noodles', 'does', 'any'),
+      accepted: [['t1', 't2', 't3', 't6', 't4'], ['t1', 't2', 't3', 't4']],
     },
     {
       id: 'B06', kind: 'frame', patternId: 'P06', goal: 'detail-question',
-      situation: 'You cannot eat spicy food. Check the curry before you buy it.', situationTh: 'ไม่อยากกินเผ็ด ถามเรื่องแกงก่อนซื้อ',
+      situation: 'You cannot eat spicy food. Check the curry before you buy it.', situationTh: 'กินเผ็ดไม่ได้ ถามเรื่องแกงก่อนซื้อ',
       model: 'Is it spicy?', wordIds: ['W06'], keywords: ['Is', 'spicy'],
       options: ['P05', 'P06', 'P01', 'P04'],
     },

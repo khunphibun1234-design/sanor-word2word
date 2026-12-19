@@ -114,3 +114,31 @@ also drops v9 fields). E2E fixture learner b gained unaided fields so it still e
 * Rubric not linked to a mission attempt (linked to learner, session and first/latest).
 * Abandoning an unfinished one-device mission is not offered; repeating the whole learning cycle is not supported.
 * Teacher configuration of thresholds (explicitly out of scope).
+
+---
+
+# STEP 01.2 (SWW-DEV-001B) — independent review corrections
+
+Base `4bc315e`. Build stays 0.13.0 (unreleased). Schema 9 → **10**. Report version 2 (optional fields added).
+
+| Finding | Severity | Result | Files | Tests |
+|---|---|---|---|---|
+| GPT-F01 history truncation / lifetime metrics | Critical | confirmed (reproduced), corrected | `history.ts`, `store.ts`, `schemas.ts`, `persist.ts`, `report.ts`, `dashboard.ts`, `ReportView.tsx` | SWW-076…083, reviewer case, v9→v10 |
+| GPT-F02 item denominators | High | confirmed, corrected | `report.ts`, `consistency.ts`, `dashboard.ts` | SWW-084…087, older-file case |
+| GPT-F03 legacy help metadata | Critical | helper defect confirmed; not reachable through supported data (invariant tested); corrected | `migrateV8.ts` | SWW-088…093, invariant test |
+| GPT-F04 cross-field consistency | High | confirmed, corrected | `supportStatus.ts`, `consistency.ts`, `report.ts`, `TeacherDashboard.tsx`, `dashboard.ts` | SWW-094…099 |
+| End to end | — | — | — | SWW-100 |
+
+Existing tests updated (comments name STEP 01.2; nothing loosened): final schema 9 → 10 (`dataIntegrity`,
+`speakingFlow`, `transferFlow`); pair state includes `historyRetired` (`missionFlow`, `pairFlow`); report items
+include `attempted/unanswered/latestCorrect` (`dataIntegrity` DATA-007, `speakingFlow` ×2); v7/v8 fixtures also
+remove `historyRetired` so they are true old states (`dataIntegrity` asV7, `step011` SWW-072 — stricter).
+New shared helper `tests/unit/retrieveHelpers.ts`.
+
+## STEP 01 closure (SWW-DEV-001C, GPT-F05)
+
+* `src/report/report.ts`: new `cumulativeCount` (non-negative safe integer) for `hints.interact`,
+  `hints.interactPartner`, `hints.total`, `missions.lifetime.*` counts, `missions.removedByRetention` and
+  `motivation.xp`; bounded stage counts keep 999. `checkedSum` for `hints.total`.
+* New `tests/unit/step01closure.test.ts` (SWW-101 … SWW-105). No existing test changed.
+* No schema, migration, report-version or CSV change.

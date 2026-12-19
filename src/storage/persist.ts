@@ -58,6 +58,23 @@ export const MIGRATIONS: Record<number, Migration> = {
     const reached = !!pair.mission || !!pair.link || !!pair.room || !!completed.interact;
     return { ...s, schemaVersion: 9, pair: { ...pair, history: [], historyCoverage: reached ? 'earlier-attempts-unknown' : 'complete' } };
   },
+  // v9 (STEP 01.1) → v10 (STEP 01.2, GPT-F01): retention-aware coverage. The v9 policy cut the history to 20
+  // without counting what it removed. A v9 history that holds fewer than 20 summaries was never cut: removed
+  // totals are exactly zero. A history at the cap MAY have been cut, so it is marked truncated and its removed
+  // totals are unknown (null): lifetime numbers then cover the stored attempts only. Nothing is invented.
+  9: (s) => {
+    const pair = (s.pair ?? {}) as Record<string, unknown>;
+    if ('historyRetired' in pair) return { ...s, schemaVersion: 10 };
+    const history = Array.isArray(pair.history) ? pair.history : [];
+    const coverage = (pair.historyCoverage as string) ?? 'complete';
+    const atCap = history.length >= 20;
+    const cut = coverage === 'earlier-attempts-unknown' ? 'truncated-and-earlier-attempts-unknown' : 'truncated';
+    return {
+      ...s,
+      schemaVersion: 10,
+      pair: { ...pair, history, historyCoverage: atCap ? cut : coverage, historyRetired: atCap ? null : { attempts: 0, completed: 0, abandoned: 0, learnerHints: 0, partnerHints: 0, roles: { customer: false, vendor: false } } },
+    };
+  },
 };
 
 export interface KeyValueStore {
@@ -83,7 +100,7 @@ export function createInitialState(): AppState {
     build: null,
     responses: [],
     personalise: { choices: null, cardGeneratedAt: null },
-    pair: { room: null, mission: null, link: null, history: [], historyCoverage: 'complete' },
+    pair: { room: null, mission: null, link: null, history: [], historyCoverage: 'complete', historyRetired: { attempts: 0, completed: 0, abandoned: 0, learnerHints: 0, partnerHints: 0, roles: { customer: false, vendor: false } } },
     transfer: emptyTransfer(),
     reflections: [],
     review: { words: {}, session: null, sessionStep: { round: 0 } },

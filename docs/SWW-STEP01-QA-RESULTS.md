@@ -198,3 +198,106 @@ File: `tests/unit/step011.test.ts` unless stated. Limitation column "sim" = simu
 * `npm run e2e:pair`: two browser contexts + local test server with the same room rules: **4 passed**.
   This is not the live Supabase backend.
 * No source or test file changed after these runs started (checked by file times).
+
+---
+
+## 6. STEP 01.2 results (SWW-DEV-001B)
+
+### 6.1 Automated checks (final tree)
+
+| Check | After STEP 01.1 | After STEP 01.2 |
+|---|---|---|
+| `npm run typecheck` | exit 0 | exit 0 |
+| `npm test` | 32 files · 335 | **33 files · 366 passed · 0 failed · 0 skipped** (+31 in `tests/unit/step012.test.ts`) |
+| `npm run build` | exit 0 | exit 0 |
+| `npm run e2e` | 461 / 49 skip / 0 fail | **460 passed · 49 skipped · 1 failed** (see 6.4) |
+| e2e re-run of the failed test (6 viewports × 3) | — | **18 / 18 passed** |
+| `npm run e2e:pair` | 4 | **4 passed** |
+
+### 6.2 Reproduction before corrections (code at 4bc315e)
+
+| Finding | Observed before | After |
+|---|---|---|
+| GPT-F01 | best 13 (attempt 2) → 4 (attempt 1) after the 21st attempt; attempt 2 removed; coverage `complete` | best stays 13 from attempt 2; coverage `truncated`; lifetime counts exact |
+| GPT-F02 | items `{total:15, firstCorrect:1, firstUnaided:1}`; CSV `1/15` | accuracy 1/1 (100%), progress 1/15 (6.67%), 14 unanswered |
+| GPT-F03 | `{correct:true}` → unaided `true` | `null` (unknown); unreachable through supported data (tested invariant) |
+| GPT-F04 | (6, 10, 10) → Highly Independent with 4 not attempted | Data inconsistent — review required; import refused |
+
+### 6.3 SWW-076 … SWW-100
+
+File: `tests/unit/step012.test.ts`. All executed; none skipped.
+
+| ID | Scenario | Expected | Actual | Result | Limitation |
+|---|---|---|---|---|---|
+| SWW-076 | 20 completed attempts | stored 20, complete, exact | as expected | PASS | |
+| SWW-077 | 21st attempt | truncated; 1 removed; started 21 | as expected; combined state when earlier unknown | PASS | |
+| SWW-078 | lifetime best after removal | best 13 kept with summary | as expected after 32 attempts; higher best replaces | PASS | |
+| SWW-079 | first after 25 attempts | first stored | as expected (real store) | PASS | |
+| SWW-080 | lifetime counts after 25 | started 25, completed 25, removed 4, stored 21 | as expected | PASS | |
+| SWW-081 | hints after truncation | learner and partner separate, exact | equal to per-attempt sums | PASS | |
+| SWW-082 | repeated report generation | no change | report ×3, reload, refused 2nd replay: unchanged | PASS | |
+| SWW-083 | completed vs later unfinished | latest completed kept | kept after 25 abandoned | PASS | pure-function test (one-device abandon not supported) |
+| SWW-084 | 1 of 15 items | 1/1, 1/15 | as expected in report, metrics, CSV | PASS | |
+| SWW-085 | 0 items | not attempted | as expected | PASS | |
+| SWW-086 | 10 attempted, 6 first right | 6/10, 10/15 | as expected | PASS | |
+| SWW-087 | incomplete session consistency | report = file = CSV | as expected | PASS | |
+| SWW-088 | right, hint missing | not unaided | null | PASS | |
+| SWW-089 | right, model missing | per evidence | null (no invariant establishes it) | PASS | |
+| SWW-090 | right, both missing | unknown | null | PASS | |
+| SWW-091 | documented unaided | true after migration | true (real v7 fixture) | PASS | |
+| SWW-092 | assisted answer | false after migration | false | PASS | |
+| SWW-093 | repeated migration | unchanged | unchanged | PASS | |
+| SWW-094 | 6 / 10 / 10 | no band | data-inconsistent | PASS | |
+| SWW-095 | unaided 9, first 7 | no band | data-inconsistent | PASS | |
+| SWW-096 | known > attempted | inconsistent | data-inconsistent | PASS | |
+| SWW-097 | items attempted > total | inconsistent | detected; import refused (10 contradiction types) | PASS | |
+| SWW-098 | incomplete, consistent | Not Enough Data | as expected | PASS | |
+| SWW-099 | inconsistent import | not in analytics | refused; stored one labelled, not classified, not changed | PASS | |
+| SWW-100 | end to end (22 real missions) | report = import = dashboard = CSV | as expected | PASS | |
+
+Additional tests in the same file: reviewer's exact F01 case; same-id archive not counted twice; v9 → v10
+migration (under/at cap, idempotent); F03 cases 1–8; F03 pipeline invariant; already-migrated value kept; older
+file without item `attempted` → unavailable.
+
+### 6.4 The one E2E failure (not caused by STEP 01.2)
+
+`tests/e2e/teacher.spec.ts:79` ("a local PIN guards the dashboard") on `small-land` checks that the saved teacher
+data does not contain the text `2468` (the PIN). In this run the random salt produced a hash containing
+`…9324689a…` (`2468` at index 37), so the substring check failed by chance. The PIN is stored hashed as designed;
+STEP 01.2 changed no PIN code. The test was re-run 3× on all 6 viewports: 18/18 passed. The assertion was not
+changed (no weakening); it is recorded as a pre-existing flaky check (≈ 0.1% per run) for a future decision.
+
+---
+
+## 7. STEP 01 closure results (SWW-DEV-001C, GPT-F05)
+
+### 7.1 Reproduction before the correction (previous package snapshot, real store)
+
+| Case | Result before | Result after |
+|---|---|---|
+| 25 missions, all hint levels | interact 975, partner 975, report OK | same |
+| 26 missions, all hint levels | `ZodError` too big (≤ 999) at `hints.interact`, `hints.interactPartner` | report OK: 1,014 / 1,014 |
+| Related: XP 99,950 (synthetic) + one real replayed mission = 100,028 | `ZodError` too big (≤ 100,000) at `motivation.xp` | report OK: 100,028 |
+
+### 7.2 Automated checks (executed on the final closure tree, 2026-12-19)
+
+| Check | Result |
+|---|---|
+| `npm run typecheck` | exit 0 |
+| `npm test` | **34 files · 371 passed · 0 failed · 0 skipped** (366 + 5 in `tests/unit/step01closure.test.ts`) |
+| `npm run build` | exit 0 |
+| `npm run e2e` (full, 6 viewports + axe) | **461 passed · 49 skipped · 0 failed** (8.1 min); includes Teacher Dashboard, report, export/print, mission replay; the PIN test passed on all 6 viewports in this run |
+| `npm run e2e:pair` | **4 passed** |
+
+### 7.3 SWW-101 … SWW-105 (`tests/unit/step01closure.test.ts`)
+
+| ID | Scenario | Expected | Actual | Result |
+|---|---|---|---|---|
+| SWW-101 | 999 learner + 999 partner hints (26 real missions) | report generated, valid, consistent | as expected | PASS |
+| SWW-102 | 1,000 + 1,000 (27 real missions) | report generated, valid, file parses | as expected | PASS |
+| SWW-103 | reviewer scenario: 26 real missions, 3 hints per turn, role swaps | 1,014 / 1,014; total excludes partner; teacher import keeps them | as expected (975 / 975 at 25) | PASS |
+| SWW-104 | JSON → parse → teacher import → dashboard data → CSV | `hints_mission_own` = `hints_mission_partner` = 1014; never 0 / null / 999 / unavailable | as expected | PASS |
+| SWW-105 | negative, fractional, NaN, infinite, unsafe, bounded stage > 999, contradictory total, partner hints in learner total/count | rejected (schema or `INCONSISTENT`); `checkedSum` refuses inexact sums | as expected | PASS |
+
+No existing test was changed. The two realistic tests share their mission sequences (`beforeAll`, timeout 180 s);
+the whole file runs in about 12 s.

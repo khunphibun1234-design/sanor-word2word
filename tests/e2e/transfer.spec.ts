@@ -112,7 +112,7 @@ test.describe('Stage 7 Transfer, reflection and spaced review', () => {
     await expect(card).not.toContainText('I’d like fried rice');
     await axe(page, 'talk card');
     await page.getByTestId('show-sentences').click();
-    await expect(card).toContainText('You: “Do you have a sandwich?”');
+    await expect(card).toContainText('You: “Do you have any sandwiches?”'); // STEP 02: grammar-aware question
     await expect(card).toContainText('I’d like fried rice, please.');
     expect((await named(page, 'hint_requested')).filter((e) => e.stage === 'transfer')).toHaveLength(1);
 

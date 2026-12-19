@@ -90,16 +90,41 @@ export function requestBuildHint(s: BuildState): { state: BuildState; level: num
 
 export type BuildProblem = 'wrong-order' | 'extra-word' | 'missing-words' | 'wrong-choice';
 
-/** Why an answer is not right yet (spec §5: identify the problem). Null if correct. */
+/** Tile counts of a sequence (a multiset). */
+function tileCounts(ids: readonly string[]): Map<string, number> {
+  const m = new Map<string, number>();
+  for (const id of ids) m.set(id, (m.get(id) ?? 0) + 1);
+  return m;
+}
+/** True when every tile of `a` is also in `b`, at least as many times. */
+const within = (a: Map<string, number>, b: Map<string, number>) => [...a].every(([id, n]) => (b.get(id) ?? 0) >= n);
+
+/**
+ * Why an answer is not right yet (spec §5: identify the problem). Null if correct.
+ *
+ * STEP 02.1 (GPT-F06): order tasks are compared with EVERY accepted answer, as tile multisets, in this order:
+ * 1. exactly an accepted sequence → right (null; unchanged, so correctness and saved scores are unchanged);
+ * 2. a tile used more times than any accepted answer uses it (a duplicate), or a tile that is in no accepted answer
+ *    (a distractor) → 'extra-word';
+ * 3. the same tiles as some accepted answer, in another order → 'wrong-order';
+ * 4. only tiles of some accepted answer, but not all of them → 'missing-words';
+ * 5. all the tiles of some accepted answer plus more → 'extra-word';
+ * 6. otherwise (valid tiles mixed from two different answers, so one does not belong) → 'extra-word'.
+ * No accepted answer is assumed to set the minimum length (B05 accepts four or five tiles).
+ */
 export function diagnose(task: BuildTask, value: string): BuildProblem | null {
   if (task.kind === 'missing') return value === task.answer ? null : 'wrong-choice';
   if (task.kind === 'frame') return value === task.patternId ? null : 'wrong-choice';
   const ids = value ? value.split('-') : [];
   if (task.accepted.some((seq) => seq.length === ids.length && seq.every((id, i) => ids[i] === id))) return null;
-  const used = new Set(task.accepted.flat());
-  if (ids.some((id) => !used.has(id))) return 'extra-word';
-  if (ids.length < task.accepted[0]!.length) return 'missing-words';
-  return 'wrong-order';
+  const given = tileCounts(ids);
+  const answers = task.accepted.map(tileCounts);
+  const most = (id: string) => Math.max(0, ...answers.map((a) => a.get(id) ?? 0));
+  if ([...given].some(([id, n]) => n > most(id))) return 'extra-word';
+  if (answers.some((a) => within(given, a) && within(a, given))) return 'wrong-order';
+  if (answers.some((a) => within(given, a))) return 'missing-words';
+  // Steps 5 and 6: more tiles than an answer needs, or tiles that never appear together in one answer.
+  return 'extra-word';
 }
 
 export const buildModelShown = (r: BuildRecord) => r.attempts.filter((a) => !a.correct).length >= 2;
