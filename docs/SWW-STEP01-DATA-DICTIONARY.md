@@ -112,3 +112,69 @@ recorded "no".
 
 Existing column note: the old columns `retrieval_first_correct` etc. still write `0/0` when nothing was
 attempted (unchanged, to keep existing spreadsheets working); read `0/0` as "not attempted".
+
+## F. STEP 01.2 fields and columns (SWW-DEV-001B)
+
+### F.1 State (schema 10)
+
+| Field | Type | Meaning | Missing / unknown |
+|---|---|---|---|
+| `pair.historyCoverage` | `complete` · `truncated` · `earlier-attempts-unknown` · `truncated-and-earlier-attempts-unknown` | What the stored history accounts for | — |
+| `pair.historyRetired` | `{attempts, completed, abandoned, learnerHints, partnerHints, roles}` or `null` | Lifetime totals of attempts whose summaries the retention cap removed | `null` = unknown (v9 history at the cap) |
+
+### F.2 Report (version 2, optional additions)
+
+| Field | Meaning | Scope |
+|---|---|---|
+| `retrieval.items.attempted` | items with ≥ 1 submitted answer | current Retrieve round |
+| `retrieval.items.unanswered` | total − attempted | current round |
+| `retrieval.items.latestCorrect` | items whose latest submission is right | current round |
+| `missions.coverage` | 4 values above | — |
+| `missions.stored` | detailed summaries in `attempts` (incl. current) | stored |
+| `missions.removedByRetention` | summaries removed by the cap; `null` = unknown | lifetime |
+| `missions.lifetime.scope` | `all-attempts` · `since-history-began` · `stored-attempts-only` | — |
+| `missions.lifetime.started/completed/abandoned/inProgress` | attempt counts; completed + abandoned + inProgress = started | lifetime |
+| `missions.lifetime.learnerHints/partnerHints` | equal to `hints.interact` / `hints.interactPartner` | lifetime |
+
+`roles`, `hints.interact`, `hints.interactPartner` and `missions.best` are lifetime values (scope in
+`missions.lifetime.scope`).
+
+### F.3 CSV columns appended in STEP 01.2 (positions 53–65; nothing before moves)
+
+| Column | Type | Meaning / calculation | Missing | Owner | Cumulative? |
+|---|---|---|---|---|---|
+| `retrieval_items_attempted` | "n/total" | completion progress | `unavailable` | learner | current round |
+| `retrieval_items_unanswered` | integer | total − attempted | `unavailable` | learner | current round |
+| `retrieval_items_latest_correct` | "n/attempted" | latest accuracy | `not attempted` / `unavailable` | learner | current round |
+| `retrieval_items_first_accuracy_pct` | "60.00" | firstCorrect / attempted × 100 | `not attempted` / `unavailable` | learner | current round |
+| `retrieval_items_progress_pct` | "66.67" | attempted / total × 100 | `unavailable` | learner | current round |
+| `retrieval_items_status` | text | not started · incomplete · complete · unavailable | — | learner | current round |
+| `mission_attempts_abandoned` | integer | lifetime abandoned | `unavailable` | learner | lifetime |
+| `mission_attempts_in_progress` | 0/1 | current unfinished attempt | `unavailable` | learner | — |
+| `mission_attempts_stored` | integer | detailed summaries in the file | `unavailable` | learner | stored |
+| `mission_attempts_removed_by_retention` | integer or `unknown` | removed by the cap | `unavailable` | learner | lifetime |
+| `mission_lifetime_scope` | text | time scope of the lifetime counts | `unavailable` | — | — |
+| `mission_best_unaided_turns` | integer or `no completed attempt` | lifetime best for the one metric | `unavailable` | learner | lifetime |
+| `data_consistency` | `consistent` or `inconsistent: …` | cross-field check result | — | — | — |
+
+### F.4 Columns whose meaning changed in STEP 01.2 (controlled revision; 0.13.0 never released)
+
+| Column | Before (01.1) | Now |
+|---|---|---|
+| `retrieval_items_first_correct` | firstCorrect / **total** (e.g. 1/15) | firstCorrect / **attempted** (1/1); `unavailable` without `attempted` |
+| `retrieval_items_first_unaided` | firstUnaided / total | firstUnaided / attempted |
+| `mission_attempts` | attempts listed in the file | **lifetime** started attempts; `unavailable` without lifetime counts |
+| `mission_attempts_completed` | completed attempts listed | **lifetime** completed |
+| `hints_mission_own` | sum over listed attempts | lifetime learner hints (incl. removed attempts) |
+| `support_status` | 7 values | adds `Data inconsistent — review required` |
+
+## G. STEP 01 closure (GPT-F05): numeric limits in the report
+
+| Field | Limit |
+|---|---|
+| `hints.interact`, `hints.interactPartner`, `hints.total` | non-negative safe integer (lifetime; was 999 / 999 / 4000) |
+| `hints.retrieve`, `hints.build`, `hints.transfer` | 999 (bounded by the current round) |
+| `missions.lifetime.started/completed/abandoned/learnerHints/partnerHints`, `missions.removedByRetention` | non-negative safe integer |
+| `motivation.xp` | non-negative safe integer (was 100,000) |
+
+CSV columns `hints_mission_own`, `hints_mission_partner` and `hints_requested` write the exact value (XP is not in the CSV).

@@ -108,7 +108,7 @@ export function ReviewScreen({ onBack }: { onBack(): void }) {
             </h1>
           </header>
           <p>
-            Right on the first try: <strong>{s.firstAttemptCorrect}</strong> of {s.items}.
+            Right first time: <strong>{s.firstAttemptCorrect}</strong> of {s.items}.
           </p>
           <p className="small">Words you got right come back later. Words you missed come back tomorrow.</p>
           <p className="muted small">Review is practice, not a test score.</p>

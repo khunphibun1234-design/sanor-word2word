@@ -79,3 +79,27 @@ older chains (v2→, v3→, v4→, v5→, v7→) now end at v9.
 | Not touched | review schedules, vocabulary, responses, speaking evidence, recordings (IndexedDB), teacher store and assessments, privacy/withdrawal rules, storage keys |
 | Deletion | "Erase my data" resets the whole state, history included (tested) |
 | Storage | ≤ 20 summaries × ~0.5 KB; no audio or full-state copies |
+
+## STEP 01.2: schema v9 → v10 (retention-aware history, GPT-F01)
+
+**Why:** lifetime counts, hint totals and roles of attempts removed by the retention cap must survive, and a
+cut history must say so. `pair.historyRetired` and a 4-value `historyCoverage` are added.
+
+Code: `MIGRATIONS[9]` in `src/storage/persist.ts`. Tests: `tests/unit/step012.test.ts` ("schema v9 → v10 …"),
+SWW-072 (v8 → v10), DATA-036 and all older chains (now end at 10).
+
+| Situation | Result |
+|---|---|
+| v9 history with < 20 summaries | never cut: `historyRetired` = exact zeros, coverage unchanged |
+| v9 history with 20 summaries | may have been cut by the v9 policy: coverage `truncated` (or `truncated-and-earlier-attempts-unknown`), `historyRetired = null` (unknown), lifetime scope `stored-attempts-only` |
+| already v10 shape | only re-stamped (idempotent; tested twice) |
+| stored summaries, current mission, vocabulary, reviews, recordings, teacher data | unchanged; nothing removed, nothing invented |
+
+0.13.0 (schema 9) was never released, so the "20 summaries" case is not expected on learner devices; it is
+handled conservatively anyway.
+
+### STEP 01.2: v7 → v8 helper (GPT-F03)
+
+`firstUnaidedFromRetrieve` no longer treats a missing `hintLevel` / `afterModel` as "no help": such a correct
+answer becomes `null` (unknown). Supported builds always stored both fields (required by every schema since v3),
+so reliable records migrate exactly as before; see `SWW-STEP01-2-CORRECTIONS.md`.

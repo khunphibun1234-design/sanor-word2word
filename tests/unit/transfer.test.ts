@@ -11,7 +11,8 @@ describe('Transfer content (spec §2.2, §3.2)', () => {
     for (const p of PARTNERS) expect(p.th.length).toBeGreaterThan(0);
   });
   it('the target Can-do statement and the five supporting statements, word for word', () => {
-    expect(CAN_DO[0]!.en).toBe('I can ask for food and drink, ask and answer about prices, and respond to a partner in a familiar situation.');
+    // STEP 02 (§20): owner-proposed cd0 wording.
+    expect(CAN_DO[0]!.en).toBe('I can order food and drinks, ask and answer questions about prices, and respond to my partner in a familiar situation.');
     expect(CAN_DO.map((c) => c.id)).toEqual(['cd0', 'cd1', 'cd2', 'cd3', 'cd4', 'cd5']);
   });
   it('words linked to food and drink really appear in their names', () => {
@@ -55,10 +56,11 @@ describe('talk card and evidence', () => {
   it('the card uses the new details; a sold-out step only when something is sold out', () => {
     const steps = T.talkCard(plan({ food: 'fried-rice', drink: 'iced-tea', budget: 100, soldOut: 'sandwich' }));
     expect(steps.map((s) => s.fn)).toEqual(['greet', 'ask-first', 'order-food', 'ask-detail', 'order-drink', 'ask-price', 'pay-thank']);
-    expect(steps.find((s) => s.fn === 'ask-first')!.you).toBe('Do you have a sandwich?');
+    // STEP 02: plural question for a countable item (was 'Do you have a sandwich?').
+    expect(steps.find((s) => s.fn === 'ask-first')!.you).toBe('Do you have any sandwiches?');
     // Phase 10 audit: "Sorry, a sandwich is sold out." is not natural English.
     expect(steps.find((s) => s.fn === 'ask-first')!.partner).toBe('Sorry, the sandwiches are sold out.');
-    expect(T.talkCard(plan({ food: 'fried-rice', soldOut: 'noodle-soup' })).find((s) => s.fn === 'ask-first')!.partner).toBe('Sorry, noodle soup is sold out.');
+    expect(T.talkCard(plan({ food: 'fried-rice', soldOut: 'noodle-soup' })).find((s) => s.fn === 'ask-first')!.partner).toBe('Sorry, the noodle soup is sold out.'); // STEP 02: definite article
     // Every sold-out line avoids an indefinite article before "is sold out".
     for (const f of FOODS) {
       const ask = T.talkCard(plan({ food: f.id === 'fried-rice' ? 'chicken-rice' : 'fried-rice', soldOut: f.id })).find((s) => s.fn === 'ask-first');

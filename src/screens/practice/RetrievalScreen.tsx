@@ -312,7 +312,7 @@ function RetrieveSummary({ st, stageDone, onBuild }: { st: R.RetrieveState; stag
       </header>
       <ul className="summary-list">
         <li data-testid="sum-first">
-          Right on the first try: <strong>{s.firstAttemptCorrect}</strong> of {s.items}
+          Right first time: <strong>{s.firstAttemptCorrect}</strong> of {s.items}
         </li>
         <li>
           Right after a hint or another try: <strong>{s.items - s.firstAttemptCorrect}</strong>
@@ -324,7 +324,7 @@ function RetrieveSummary({ st, stageDone, onBuild }: { st: R.RetrieveState; stag
           Practise these again later: {s.reviewWords.map((id) => word(id).en).join(', ')}
         </p>
       ) : (
-        <p className="small">You remembered every word on the first try. Next, use them in sentences.</p>
+        <p className="small">You remembered every word first time. Next, use them in sentences.</p>
       )}
       <p className="muted small">This is practice, not a test score. Words become yours when you use them in sentences and in talk.</p>
       <div className="answer-actions">

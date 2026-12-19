@@ -23,6 +23,7 @@ const IMPORT_TEXT: Record<ImportOutcome['result'], string> = {
   NOT_JSON: 'refused: not a learner file',
   NOT_A_REPORT: 'refused: not a SANOR WORD2WORD learner file',
   INVALID: 'refused: the file is damaged or changed',
+  INCONSISTENT: 'not added: the numbers in this file contradict each other (for example more words right than words tried), so it cannot be used reliably. The file itself is not changed; ask the learner to export it again',
 };
 const ASSESS_ERROR: Record<D.AssessmentError, string> = {
   INCOMPLETE: 'Choose a level for all four parts.',
@@ -371,7 +372,8 @@ const WORD_COL_HELP = {
   first: 'Right on the first submission for each word (a hint before it is allowed).',
   unaided: 'Right on the first submission with no hint and no model. Unknown help history is never counted as 0.',
   latest: 'Right on the most recent submission for each word.',
-  status: 'Provisional, from the Unaided result over all 10 words. For planning practice only: not a grade, not a CEFR level.',
+  status:
+    'Provisional, from the Unaided result over all 10 words. For planning practice only: not a grade, not a CEFR level. Not Enough Data = not every word tried yet, or help history unknown. Data inconsistent — review required = the numbers in the file contradict each other, so no status is given.',
 } as const;
 /** "9/10", or the count over the words attempted so far with what is missing. */
 function wordCount(n: number, r: LearnerReport) {

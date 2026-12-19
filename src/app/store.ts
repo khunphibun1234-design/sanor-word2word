@@ -30,7 +30,7 @@ import type { PairAction, PairError, PairResponse, PairView } from '../pair/real
 import { word, type WordId } from '../missions/map01-canteen/content';
 import { XP } from '../rewards/xp';
 import { LOCAL_LEARNER } from '../evidence/ownership';
-import { archiveCurrent } from '../learning/mission/history';
+import { archiveCurrent, historyView, type MissionLog } from '../learning/mission/history';
 import * as S from '../assessment/speakingEvidence';
 import { defaultAudioStore, type AudioStore } from '../audio/audioStore';
 import { buildReport, reportFileName, type LearnerReport } from '../report/report';
@@ -1162,12 +1162,16 @@ export const createAppStore = (storage: KeyValueStore | null = browserStore(), a
      * Before the current mission is replaced: keep its summary in the history (owner decision 03).
      * Returns the pair fields to spread; records one event when an attempt is added.
      */
-    function keepHistory(data: AppState): Pick<AppState['pair'], 'history' | 'historyCoverage'> {
-      const before = data.pair.history;
-      const history = archiveCurrent(before, data.pair, new Date());
-      const added = history.at(-1);
-      if (added && !before.some((h) => h.attemptId === added.attemptId)) record('mission_attempt_archived', 'interact', { attempt: history.length, status: added.status, mode: added.mode, rounds: added.roundsPlayed, learnerTurnsUnderstood: added.learnerTurnsUnderstood });
-      return { history, historyCoverage: data.pair.historyCoverage };
+    function keepHistory(data: AppState): Pick<AppState['pair'], 'history' | 'historyCoverage' | 'historyRetired'> {
+      const before: MissionLog = { history: data.pair.history, coverage: data.pair.historyCoverage, retired: data.pair.historyRetired };
+      const after = archiveCurrent(before, data.pair, new Date());
+      const added = after.history.at(-1);
+      if (added && !before.history.some((h) => h.attemptId === added.attemptId)) {
+        // Lifetime attempt number (not the stored count, which stops at the retention cap).
+        const n = historyView(after, null).lifetime.started;
+        record('mission_attempt_archived', 'interact', { attempt: n, status: added.status, mode: added.mode, rounds: added.roundsPlayed, learnerTurnsUnderstood: added.learnerTurnsUnderstood });
+      }
+      return { history: after.history, historyCoverage: after.coverage, historyRetired: after.retired };
     }
 
     function afterTurn(next: AppState, before: M.MissionState): AppState {

@@ -17,12 +17,14 @@ export const MAP01 = {
   label: 'MAP 01',
   title: 'School Canteen',
   mission: 'Lunch Mission',
-  canDo: 'I can ask for food and drink, ask and answer about prices, and respond to a partner in a familiar situation.',
+  // STEP 02: owner-proposed target wording (SWW-DEV-002 §20); same as CAN_DO cd0.
+  canDo: 'I can order food and drinks, ask and answer questions about prices, and respond to my partner in a familiar situation.',
   story:
     'It is lunchtime. A new student does not know how to buy lunch in the canteen. Explore the canteen and find the words you need.',
 } as const;
 
 export const APP_VERSION = '0.13.0';
 /** Content version is bumped whenever scored learning content changes (spec §18). */
-export const CONTENT_VERSION = 'map01-c0.3';
+// STEP 02: c0.3 → c0.4 (card examples, cloze stems/options, build models changed; word IDs and answer keys unchanged).
+export const CONTENT_VERSION = 'map01-c0.4';
 export const STORAGE_PREFIX = 'sanor-word2world';

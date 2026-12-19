@@ -24,6 +24,7 @@ describe('Personalise (spec Stage 5)', () => {
     const c = { ...DEFAULT_CHOICES, cardName: 'Ploy', drinkId: 'orange-juice' as const, budget: 60 as const };
     const p = customerPayload(cardFromChoices(c));
     expect(p).toMatchObject({ cardName: 'Ploy', budget: 60, firstChoice: 'Noodle soup', planB: 'Chicken and rice', drink: 'Orange juice' });
-    expect(personalSentences(c)).toEqual(['I’d like chicken and rice, please.', 'Can I have orange juice?']);
+    // STEP 02: polite drink request with a quantity phrase (was 'Can I have orange juice?').
+    expect(personalSentences(c)).toEqual(['I’d like chicken and rice, please.', 'Can I have some orange juice, please?']);
   });
 });

@@ -8,6 +8,7 @@
  * as React text (escaped). It never goes into evidence payloads.
  */
 import { menuItem, type DrinkId, type MealId } from '../mission/transaction';
+import { itemOption, requestPhrase } from '../../missions/map01-canteen/transfer';
 
 export const BUDGETS = [40, 50, 60] as const;
 export type Budget = (typeof BUDGETS)[number];
@@ -81,8 +82,11 @@ export const DEFAULT_CUSTOMER_CARD: CustomerCard = { source: 'default', cardName
 /** Two personalised sentences for the card (spec §11 "personalised sentence"), built from the locked patterns. */
 export function personalSentences(c: PersonalChoices): string[] {
   const meal = menuItem(c.backupMealId)!.name.toLowerCase();
-  const drink = menuItem(c.drinkId)!.name.toLowerCase();
-  return [`I’d like ${meal}, please.`, `Can I have ${drink}?`];
+  // STEP 02: "Can I have bottled water?" → "Can I have a bottle of water, please?" (W04 is uncountable; same polite
+  // form as P01). The quantity phrase comes from the Transfer drink list, so the two stages model the same English.
+  const drinkOpt = itemOption(c.drinkId);
+  const drink = drinkOpt ? requestPhrase(drinkOpt) : menuItem(c.drinkId)!.name.toLowerCase();
+  return [`I’d like ${meal}, please.`, `Can I have ${drink}, please?`];
 }
 
 /** Stands in for a card this device must not see (spec §8.3 role privacy). Never rendered: a device only renders its own role's card. */

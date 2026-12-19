@@ -71,7 +71,7 @@ async function brief(page: Page) {
 
 const BASE: Record<string, string> = {
   T01: 'A greeting',
-  T02: 'What would I like?',
+  T02: 'What would you like?', // STEP 02: corrected option text (was 'What would I like?')
   T03: 'noodle-soup',
   T04: 'sold-out',
   T05: 'chicken-rice',
@@ -82,7 +82,7 @@ const BASE: Record<string, string> = {
   T10: '30',
   T11: '50',
   T12: '20',
-  T13: 'Thank you, goodbye.',
+  T13: 'Thank you. Goodbye!', // STEP 02: same punctuation as the T13 frame
 };
 /** Round 1 uses the personal card (orange juice): 25 + 10 = 35, paid 50, change 15. */
 const ROUND1 = { ...BASE, T08: 'orange-juice', T10: '35', T12: '15' };

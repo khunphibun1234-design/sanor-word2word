@@ -2,7 +2,9 @@
 
 **Status after STEP 01: READY FOR OWNER REVIEW WITH LIMITATIONS**
 
-**Status after STEP 01.1 (recommended): READY FOR INDEPENDENT REVIEW WITH LIMITATIONS** — see the end of this report.
+**Status after STEP 01.1: READY FOR INDEPENDENT REVIEW WITH LIMITATIONS.**
+
+**Status after STEP 01.2 (recommended): READY FOR FINAL INDEPENDENT REVIEW WITH LIMITATIONS** — see the end of this report.
 
 This is a recommendation for the owner's review, not an approval. Final acceptance is the project owner's
 decision. Passing software tests does not establish research validity, reliability or classroom
@@ -137,3 +139,53 @@ full-cycle replay not supported; attempts replaced before v9 cannot be recovered
 | Production data changed? | No |
 | Commit / push / merge / deploy? | No / No / No / No |
 | STEP 02 started? | No |
+
+---
+
+# STEP 01.2 (SWW-DEV-001B) readiness
+
+AC-01 … AC-30 remain as above, re-verified on the final tree (unit 366/366, E2E 460 + 1 flaky re-run 18/18,
+pair 4/4; AC-17 now reads "366 unit, E2E 460 passed + flaky re-run passed, pair 4/4").
+
+| AC | Requirement | Evidence | File / test | Status | Limitation | Action |
+|---|---|---|---|---|---|---|
+| AC-31 | Truncation reported accurately | 4-value coverage; `removedByRetention`; never "complete" when cut | `history.ts`; SWW-077, v9→v10 | MET (local) | v9 history at cap marked truncated conservatively | — |
+| AC-32 | Lifetime best stays accurate | best pinned; never decreases | SWW-078, reviewer case | MET (local) | best defined for one metric only | — |
+| AC-33 | Lifetime counts and hints attributable | `historyRetired`; lifetime started/completed/abandoned; own vs partner hints | SWW-080, 081, 082 | MET (local) | scope `stored-attempts-only` when removed totals unknown | — |
+| AC-34 | Accuracy ≠ progress | `itemMetrics`; CSV accuracy over attempted, progress over total | SWW-084, 086, 087 | MET (local) | item metrics in JSON/CSV only | — |
+| AC-35 | Unanswered ≠ wrong | `unanswered`; "not attempted" accuracy | SWW-085, 084 | MET (local) | | |
+| AC-36 | Unknown help ≠ unaided | strict helper; null | SWW-088…090, invariant | MET (local) | | |
+| AC-37 | Legacy migration keeps reliable evidence | documented values unchanged; repeat stable | SWW-091…093 | MET (local) | synthetic fixtures | |
+| AC-38 | Contradictions get no band | `evidenceIssues`, `reportInconsistencies`, import `INCONSISTENT` | SWW-094…099 | MET (local) | | |
+| AC-39 | Views consistent | report = file = import = dashboard = CSV | SWW-087, 100 | MET (local) | real devices not tested | |
+| AC-40 | Updated review package | `SWW-STEP01-FINAL-REVIEW.zip` with patches, snapshot, logs | package | MET (local) | not uploaded | owner hands it on |
+
+External verification still needed: AC-05, AC-16 (live Supabase, two real phones), real-device part of AC-24.
+
+## Recommended status (STEP 01.2)
+
+**READY FOR FINAL INDEPENDENT REVIEW WITH LIMITATIONS.** Not an owner approval. Limitations: live backend and
+real devices not tested; provisional thresholds; one pre-existing flaky E2E substring check (passes on re-run);
+rubric not linked to a mission attempt; full-cycle replay and one-device abandon not supported.
+
+| Question | Answer |
+|---|---|
+| App / schema / report version | 0.13.0 / 10 / 2 |
+| Live backend or production data accessed? | No |
+| Commit / push / merge / deploy in STEP 01.2? | No / No / No / No |
+| STEP 02 started? | No |
+
+---
+
+# STEP 01 closure (SWW-DEV-001C) readiness
+
+| AC | Requirement | Evidence | Status |
+|---|---|---|---|
+| AC-41 | Lifetime hint count above 999 does not prevent report generation | SWW-102, SWW-103 | MET (local) |
+| AC-42 | 26-mission real-store scenario completes | SWW-103 (975 at 25, 1,014 at 26) | MET (local) |
+| AC-43 | Learner and partner counts kept apart through export, teacher import, CSV | SWW-103, SWW-104 | MET (local) |
+| AC-44 | Negative, fractional, unsafe, contradictory counts rejected | SWW-105 | MET (local) |
+| AC-45 | Existing integrity, support, retention, report tests still pass | 371/371 unit (DATA-001…050, SWW-051…100 included), E2E 461/0 fail, pair 4/4 | MET (local) |
+
+Recommended status: **READY FOR STEP 01 CLOSURE REVIEW** (a recommendation, not an owner approval).
+App 0.13.0 · schema 10 · report version 2 (unchanged). No commit, push, merge, deploy, backend access; STEP 02 not started.

@@ -463,6 +463,7 @@ describe('Schema v8 → v9 and assessment after a replay', () => {
     v8.schemaVersion = 8;
     delete v8.pair.history;
     delete v8.pair.historyCoverage;
+    delete v8.pair.historyRetired; // v10 field (STEP 01.2): a true v8 state has none
     const once = migrate(v8);
     expect(once.pair).toMatchObject({ history: [], historyCoverage: 'earlier-attempts-unknown' });
     const twice = migrate({ ...once, schemaVersion: 8 });
@@ -484,6 +485,7 @@ describe('Schema v8 → v9 and assessment after a replay', () => {
     e9.schemaVersion = 8;
     delete e9.pair.history;
     delete e9.pair.historyCoverage;
+    delete e9.pair.historyRetired; // v10 field (STEP 01.2): a true v8 state has none
     expect(migrate(e9).pair).toMatchObject({ history: [], historyCoverage: 'complete' });
   });
 

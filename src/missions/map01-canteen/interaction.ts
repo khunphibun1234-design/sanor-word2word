@@ -4,8 +4,11 @@
  * role; the other role confirms what they heard on the shared board.
  *
  * Hints never contain private facts: keywords and frames are generic, and the
- * L3 audio model uses a neutral example (rice, milk, 15 baht) so the speaker
- * still has to use their own card. No complete script is shown.
+ * L3 audio model uses a neutral example (rice, fish, milk, 15 baht) so the speaker
+ * still has to use their own card. No complete script is shown. The UI labels
+ * these as "Example only". STEP 02: the neutral money examples are now
+ * internally consistent (total 15, pay 100, change 85) and none of them is a
+ * real total (25/30/35), budget (40/50/60) or change of this mission.
  */
 import { z } from 'zod';
 
@@ -40,18 +43,18 @@ export type Turn = z.infer<typeof turnSchema>;
 
 const RAW: z.input<typeof turnSchema>[] = [
   { id: 'T01', fn: 1, speaker: 'customer', goal: 'Greet the vendor.', goalTh: 'ทักทายแม่ค้า/พ่อค้า', keywords: ['Hello', 'Good afternoon'], frame: 'Hello!', example: 'Hello! Good afternoon.', confirm: 'function', heardOptions: ['A greeting', 'A price', 'Goodbye'], listenerPrompt: 'Vendor: what did the customer say?' },
-  { id: 'T02', fn: 2, speaker: 'vendor', goal: 'Greet the customer and ask what they want.', goalTh: 'ทักทายและถามว่าลูกค้าต้องการอะไร', keywords: ['What', 'would', 'like'], frame: 'What would you like?', example: 'Hello! What would you like?', confirm: 'function', heardOptions: ['What would I like?', 'Is it spicy?', 'Here is your change.'], listenerPrompt: 'Customer: what did the vendor ask?' },
+  { id: 'T02', fn: 2, speaker: 'vendor', goal: 'Greet the customer and ask what they want.', goalTh: 'ทักทายและถามว่าลูกค้าต้องการอะไร', keywords: ['What', 'would', 'like'], frame: 'What would you like?', example: 'Hello! What would you like?', confirm: 'function', heardOptions: ['What would you like?', 'Is it spicy?', 'Here is your change.'], listenerPrompt: 'Customer: what did the vendor ask?' },
   { id: 'T03', fn: 3, speaker: 'customer', goal: 'Ask for your first-choice meal.', goalTh: 'ขออาหารที่อยากกินเป็นอันดับแรก', keywords: ['Do', 'you', 'have'], frame: 'Do you have ___?', example: 'Do you have rice?', confirm: 'first-choice', listenerPrompt: 'Vendor: which meal did the customer ask for?' },
   { id: 'T04', fn: 4, speaker: 'vendor', goal: 'Check your card. Tell the customer if you have it.', goalTh: 'ดูการ์ด แล้วบอกลูกค้าว่ามีหรือไม่มี', keywords: ['Sorry', 'sold out'], frame: 'Sorry, ___ is sold out.', example: 'Sorry, the rice is sold out.', confirm: 'availability', listenerPrompt: 'Customer: what did the vendor say about your meal?' },
   { id: 'T05', fn: 5, speaker: 'vendor', goal: 'Suggest a meal you have today.', goalTh: 'แนะนำอาหารที่มีวันนี้', keywords: ['Would', 'like', 'instead'], frame: 'Would you like ___ instead?', example: 'Would you like fish instead?', confirm: 'alternative', listenerPrompt: 'Customer: which meal do you choose from what you heard?' },
   { id: 'T06', fn: 6, speaker: 'customer', goal: 'Check if this meal is spicy.', goalTh: 'ถามว่าอาหารนี้เผ็ดไหม', keywords: ['Is', 'spicy'], frame: 'Is it spicy?', example: 'Is it spicy?', confirm: 'function', heardOptions: ['Is it spicy?', 'How much is it?', 'Do you have water?'], listenerPrompt: 'Vendor: what did the customer ask?' },
   { id: 'T07', fn: 6, speaker: 'vendor', goal: 'Check your card. Answer the spice question.', goalTh: 'ดูการ์ด แล้วตอบว่าเผ็ดหรือไม่', keywords: ['Yes', 'No', 'spicy'], frame: 'Yes, it is. / No, it isn’t.', example: 'No, it isn’t spicy.', confirm: 'spicy-answer', listenerPrompt: 'Customer: is the meal spicy?' },
-  { id: 'T08', fn: 7, speaker: 'customer', goal: 'Order your drink.', goalTh: 'สั่งเครื่องดื่ม', keywords: ['Can', 'I', 'have'], frame: 'Can I have ___?', example: 'Can I have milk, please?', confirm: 'drink', listenerPrompt: 'Vendor: which drink did the customer order?' },
+  { id: 'T08', fn: 7, speaker: 'customer', goal: 'Order your drink.', goalTh: 'สั่งเครื่องดื่ม', keywords: ['Can', 'I', 'have'], frame: 'Can I have ___?', example: 'Can I have some milk, please?', confirm: 'drink', listenerPrompt: 'Vendor: which drink did the customer order?' },
   { id: 'T09', fn: 8, speaker: 'customer', goal: 'Ask the total price.', goalTh: 'ถามราคารวม', keywords: ['How', 'much', 'is it'], frame: 'How much is it?', example: 'How much is it?', confirm: 'function', heardOptions: ['How much is it?', 'Is it spicy?', 'Thank you.'], listenerPrompt: 'Vendor: what did the customer ask?' },
   { id: 'T10', fn: 8, speaker: 'vendor', goal: 'Add the prices on your card. Tell the total.', goalTh: 'บวกราคาจากการ์ด แล้วบอกราคารวม', keywords: ['It’s', 'baht'], frame: 'It’s ___ baht.', example: 'It’s 15 baht.', confirm: 'total', listenerPrompt: 'Customer: how much is it?' },
   { id: 'T11', fn: 9, speaker: 'customer', goal: 'Pay with the money on your card.', goalTh: 'จ่ายเงินตามที่มีในการ์ด', keywords: ['Here', 'you', 'are'], frame: 'Here you are. ___ baht.', example: 'Here you are. 100 baht.', confirm: 'payment', listenerPrompt: 'Vendor: how much did the customer give you?' },
-  { id: 'T12', fn: 9, speaker: 'vendor', goal: 'Work out the change. Give it to the customer.', goalTh: 'คิดเงินทอน แล้วทอนให้ลูกค้า', keywords: ['Here', 'change', 'baht'], frame: 'Here is your change. ___ baht.', example: 'Here is your change. 5 baht.', confirm: 'change', listenerPrompt: 'Customer: how much change did you get?' },
-  { id: 'T13', fn: 10, speaker: 'customer', goal: 'Thank the vendor and say goodbye.', goalTh: 'ขอบคุณและบอกลา', keywords: ['Thank', 'Goodbye'], frame: 'Thank you. Goodbye!', example: 'Thank you. Goodbye!', confirm: 'function', heardOptions: ['Thank you, goodbye.', 'Do you have noodles?', 'How much is it?'], listenerPrompt: 'Vendor: what did the customer say?' },
+  { id: 'T12', fn: 9, speaker: 'vendor', goal: 'Work out the change. Give it to the customer.', goalTh: 'คิดเงินทอน แล้วทอนให้ลูกค้า', keywords: ['Here', 'change', 'baht'], frame: 'Here is your change. ___ baht.', example: 'Here is your change. 85 baht.', confirm: 'change', listenerPrompt: 'Customer: how much change did you get?' },
+  { id: 'T13', fn: 10, speaker: 'customer', goal: 'Thank the vendor and say goodbye.', goalTh: 'ขอบคุณและบอกลา', keywords: ['Thank', 'Goodbye'], frame: 'Thank you. Goodbye!', example: 'Thank you. Goodbye!', confirm: 'function', heardOptions: ['Thank you. Goodbye!', 'Do you have noodles?', 'How much is it?'], listenerPrompt: 'Vendor: what did the customer say?' },
 ];
 
 export const TURNS: readonly Turn[] = z

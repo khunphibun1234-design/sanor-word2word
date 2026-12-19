@@ -151,6 +151,7 @@ describe('Schema v3 → v4 migration', () => {
     expect(r.state.cycle.current).toBe('personalise');
     expect(r.state.personalise).toEqual({ choices: null, cardGeneratedAt: null });
     // Schema v9 (STEP 01.1): an empty mission history; nobody had reached the mission yet, so coverage is complete.
-    expect(r.state.pair).toEqual({ room: null, mission: null, link: null, history: [], historyCoverage: 'complete' });
+    // Schema v10 (STEP 01.2): nothing removed by the retention cap (exact zeros).
+    expect(r.state.pair).toEqual({ room: null, mission: null, link: null, history: [], historyCoverage: 'complete', historyRetired: { attempts: 0, completed: 0, abandoned: 0, learnerHints: 0, partnerHints: 0, roles: { customer: false, vendor: false } } });
   });
 });

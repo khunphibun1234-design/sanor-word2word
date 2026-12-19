@@ -53,8 +53,7 @@ export function ReportView({ report: r, teacher, label }: { report: LearnerRepor
             Lunch Mission: Customer role {yes(r.roles.customer)} · Vendor role {yes(r.roles.vendor)}
             {r.missions && r.missions.attempts.length > 0 ? (
               <span className="muted" data-testid="report-missions">
-                {' '}· attempts: {r.missions.attempts.length} ({r.missions.attempts.filter((a) => a.status === 'completed').length} completed)
-                {r.missions.coverage === 'earlier-attempts-unknown' ? ', earlier attempts before an update not recorded' : ''}
+                {' '}· {missionLine(r.missions)}
               </span>
             ) : null}
             {r.pair?.mode ? (
@@ -74,10 +73,10 @@ export function ReportView({ report: r, teacher, label }: { report: LearnerRepor
         <ul>
           <li>Words viewed: {r.words.viewed} of 10</li>
           <li data-testid="report-retrieval">
-            Remembering words: first try <strong>{r.retrieval.firstCorrect}/{r.retrieval.attempted}</strong>
+            Remembering words: first time <strong>{r.retrieval.firstCorrect}/{r.retrieval.attempted}</strong>
             {r.retrieval.firstUnaided !== undefined ? (
               <>
-                {' '}· first try without help <strong data-testid="report-retrieval-unaided">{r.retrieval.firstUnaided}/{r.retrieval.firstUnaidedKnown}</strong>
+                {' '}· first time without help <strong data-testid="report-retrieval-unaided">{r.retrieval.firstUnaided}/{r.retrieval.firstUnaidedKnown}</strong>
                 {r.retrieval.firstUnaidedKnown! < r.retrieval.attempted ? <span className="muted"> (help unknown for {r.retrieval.attempted - r.retrieval.firstUnaidedKnown!} older answers)</span> : null}
               </>
             ) : (
@@ -90,7 +89,7 @@ export function ReportView({ report: r, teacher, label }: { report: LearnerRepor
             <span className="muted"> · for planning practice only; not a grade or a CEFR level</span>
           </li>
           <li data-testid="report-build">
-            Building sentences: first try <strong>{r.build.firstCorrect}/{r.build.attempted}</strong>
+            Building sentences: first time <strong>{r.build.firstCorrect}/{r.build.attempted}</strong>
             {r.build.firstUnaided !== undefined ? (
               <>
                 {' '}· without help <strong data-testid="report-build-unaided">{r.build.firstUnaided}/{r.build.attempted}</strong> · after a hint {r.build.afterHint} · only after the model {r.build.afterModel}
@@ -121,7 +120,7 @@ export function ReportView({ report: r, teacher, label }: { report: LearnerRepor
         </p>
         {r.evidenceAudit ? (
           <p className="muted small" data-testid="report-evidence-audit">
-            Some of this evidence comes from an older build and was re-checked on update: first try without help {r.evidenceAudit.firstUnaided}, pair talk {r.evidenceAudit.interactionUse}, new place {r.evidenceAudit.transferUse}.
+            Some of this evidence comes from an older build and was re-checked on update: first time without help {r.evidenceAudit.firstUnaided}, pair talk {r.evidenceAudit.interactionUse}, new place {r.evidenceAudit.transferUse}.
           </p>
         ) : null}
       </section>
@@ -221,4 +220,21 @@ function AssessmentRow({ a, name }: { a: SpeakingAssessment | null; name: string
       </td>
     </tr>
   );
+}
+
+/**
+ * STEP 01.2 (GPT-F01): lifetime attempt counts with their time scope; detailed summaries removed by the
+ * storage limit are said so. A file from an earlier 0.13.0 build has no lifetime counts: stored attempts only.
+ */
+function missionLine(m: NonNullable<LearnerReport['missions']>): string {
+  const L = m.lifetime;
+  const counts = L
+    ? `attempts: ${L.started} (${L.completed} completed${L.abandoned ? `, ${L.abandoned} left unfinished` : ''}${L.inProgress ? ', 1 in progress' : ''})`
+    : `attempts kept: ${m.attempts.length} (${m.attempts.filter((a) => a.status === 'completed').length} completed)`;
+  const notes = [
+    m.coverage === 'truncated' || m.coverage === 'truncated-and-earlier-attempts-unknown' ? 'oldest details removed to save space (counts kept)' : '',
+    m.coverage === 'earlier-attempts-unknown' || m.coverage === 'truncated-and-earlier-attempts-unknown' ? 'attempts before an update not recorded' : '',
+    L?.scope === 'stored-attempts-only' ? 'counts cover kept attempts only' : '',
+  ].filter(Boolean);
+  return notes.length ? `${counts}, ${notes.join(', ')}` : counts;
 }

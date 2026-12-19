@@ -45,6 +45,7 @@ See `SWW-STEP01-READINESS-REPORT.md` for the full list.
 | S5 | **Live two-phone play against the real backend was not tested in STEP 01** (host not reachable from the test machine). | Local test server with the same room rules was used. |
 | S6 | **STEP 01.1:** the support status (Highly Independent … Not Enough Data) is a provisional, formative band from owner-chosen thresholds; not validated, not CEFR, not a grade. | Thresholds in one file (`src/missions/map01-canteen/support.ts`). |
 | S7 | **STEP 01.1:** mission attempts replaced before schema 9 cannot be recovered (marked `earlier-attempts-unknown`); the teacher rubric is linked to learner and session, not to a mission attempt; a one-device mission cannot be abandoned; repeating the whole learning cycle is not supported. | Documented in `SWW-STEP01-REPLAY-VALIDATION.md`. |
+| S8 | **STEP 01.2:** detailed mission summaries are capped at 20 (first, latest, latest completed and best always kept; lifetime counts and hints kept as totals). A schema-9 history already at 20 is marked truncated with unknown removed totals. Item metrics appear in the JSON file and CSV only. | `SWW-STEP01-2-CORRECTIONS.md` |
 
 ## C. Fixed in Phase 10 (kept here for the version history)
 

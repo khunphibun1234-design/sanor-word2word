@@ -21,7 +21,19 @@ export const PARTNERS = z.array(partnerSchema).length(6).parse([
 ]);
 export const partner = (id: PartnerType) => PARTNERS.find((p) => p.id === id)!;
 
-const optionSchema = z.object({ id: z.string().regex(/^[a-z0-9-]+$/), label: z.string(), phrase: z.string(), soldOutLine: z.string().optional(), words: z.array(z.string()), spicy: z.boolean().default(false) });
+/**
+ * STEP 02 grammar-aware phrases (talk card and personalised sentences):
+ * - `phrase`: the item as named in a goal ("Order fried rice.") and after "I’d like".
+ * - `requestPhrase`: optional quantity phrase for "Can I have ___, please?" with uncountable drinks
+ *   ("a bottle of water", "some milk"), so the card never models "Can I have bottled water?".
+ * - `askPhrase`: optional phrase for "Do you have ___?" ("any sandwiches").
+ * - `soldOutLine`: optional full line; otherwise the line is "Sorry, the <phrase> is sold out." (definite, singular).
+ *   A phrase with "a/an" must give both `askPhrase` and `soldOutLine`, so "a sandwich is sold out" can never appear.
+ */
+const optionSchema = z
+  .object({ id: z.string().regex(/^[a-z0-9-]+$/), label: z.string(), phrase: z.string(), requestPhrase: z.string().optional(), askPhrase: z.string().optional(), soldOutLine: z.string().optional(), words: z.array(z.string()), spicy: z.boolean().default(false) });
+/** Food and drink items (places use `optionSchema` only). */
+const itemSchema = optionSchema.refine((o) => !/^an? /.test(o.phrase) || (!!o.askPhrase && !!o.soldOutLine), 'an item with "a/an" needs askPhrase and soldOutLine');
 export type DetailOption = z.infer<typeof optionSchema>;
 
 /** Places. `school-canteen` is the Map 01 place. */
@@ -35,25 +47,25 @@ export const PLACES = z.array(optionSchema).parse([
 ]);
 
 /** Food. The first three are the Map 01 menu meals (not a change). */
-export const FOODS = z.array(optionSchema).parse([
+export const FOODS = z.array(itemSchema).parse([
   { id: 'chicken-rice', label: 'Chicken and rice', phrase: 'chicken and rice', words: ['W05', 'W02'] },
   { id: 'noodle-soup', label: 'Noodle soup', phrase: 'noodle soup', words: ['W03'] },
   { id: 'curry-rice', label: 'Spicy curry with rice', phrase: 'spicy curry with rice', words: ['W06', 'W02'], spicy: true },
   { id: 'fried-rice', label: 'Fried rice', phrase: 'fried rice', words: ['W02'] },
   { id: 'fried-chicken', label: 'Fried chicken', phrase: 'fried chicken', words: ['W05'] },
   { id: 'papaya-salad', label: 'Papaya salad', phrase: 'papaya salad', words: [], spicy: true },
-  { id: 'sandwich', label: 'Sandwich', phrase: 'a sandwich', soldOutLine: 'Sorry, the sandwiches are sold out.', words: [] },
+  { id: 'sandwich', label: 'Sandwich', phrase: 'a sandwich', askPhrase: 'any sandwiches', soldOutLine: 'Sorry, the sandwiches are sold out.', words: [] },
   { id: 'mango-sticky-rice', label: 'Mango sticky rice', phrase: 'mango sticky rice', words: ['W02'] },
 ]);
 
 /** Drinks. The first two are the Map 01 menu drinks (not a change). */
-export const DRINKS = z.array(optionSchema).parse([
-  { id: 'bottled-water', label: 'Bottled water', phrase: 'bottled water', words: ['W04'] },
-  { id: 'orange-juice', label: 'Orange juice', phrase: 'orange juice', words: [] },
-  { id: 'milk', label: 'Milk', phrase: 'milk', words: [] },
-  { id: 'iced-tea', label: 'Iced tea', phrase: 'iced tea', words: [] },
-  { id: 'thai-tea', label: 'Thai tea', phrase: 'Thai tea', words: [] },
-  { id: 'soy-milk', label: 'Soy milk', phrase: 'soy milk', words: [] },
+export const DRINKS = z.array(itemSchema).parse([
+  { id: 'bottled-water', label: 'Bottled water', phrase: 'bottled water', requestPhrase: 'a bottle of water', words: ['W04'] },
+  { id: 'orange-juice', label: 'Orange juice', phrase: 'orange juice', requestPhrase: 'some orange juice', words: [] },
+  { id: 'milk', label: 'Milk', phrase: 'milk', requestPhrase: 'some milk', words: [] },
+  { id: 'iced-tea', label: 'Iced tea', phrase: 'iced tea', requestPhrase: 'some iced tea', words: [] },
+  { id: 'thai-tea', label: 'Thai tea', phrase: 'Thai tea', requestPhrase: 'some Thai tea', words: [] },
+  { id: 'soy-milk', label: 'Soy milk', phrase: 'soy milk', requestPhrase: 'some soy milk', words: [] },
 ]);
 
 export const TRANSFER_BUDGETS = [20, 30, 40, 50, 60, 80, 100] as const;
@@ -71,12 +83,18 @@ export const itemOption = (id: string): DetailOption | undefined => [...FOODS, .
 export const placeOption = (id: string) => PLACES.find((o) => o.id === id);
 export const optionWords = (o: DetailOption | undefined) => (o?.words ?? []) as WordId[];
 
+/** STEP 02: grammar-aware phrases (see `optionSchema`). */
+export const requestPhrase = (o: DetailOption) => o.requestPhrase ?? o.phrase;
+export const askPhrase = (o: DetailOption) => o.askPhrase ?? o.phrase;
+export const soldOutLine = (o: DetailOption) => o.soldOutLine ?? `Sorry, the ${o.phrase} is sold out.`;
+
 /** Spec §3.2: the target Can-do statement (cd0) and the five supporting statements. */
 export const CAN_DO = z.array(z.object({ id: z.string().regex(/^cd[0-5]$/), en: z.string(), th: z.string() })).length(6).parse([
-  { id: 'cd0', en: 'I can ask for food and drink, ask and answer about prices, and respond to a partner in a familiar situation.', th: 'ฉันขออาหารและเครื่องดื่ม ถามและตอบเรื่องราคา และโต้ตอบกับคู่สนทนาในสถานการณ์ที่คุ้นเคยได้' },
+  // STEP 02 (§20): owner-proposed wording. "order" matches W07 and the mission; "my partner" matches the pair task.
+  { id: 'cd0', en: 'I can order food and drinks, ask and answer questions about prices, and respond to my partner in a familiar situation.', th: 'ฉันสั่งอาหารและเครื่องดื่ม ถามและตอบคำถามเรื่องราคา และโต้ตอบกับคู่ของฉันในสถานการณ์ที่คุ้นเคยได้' },
   { id: 'cd1', en: 'I can recognise and use ten words related to a school canteen.', th: 'ฉันรู้จักและใช้คำศัพท์เกี่ยวกับโรงอาหารได้ 10 คำ' },
   { id: 'cd2', en: 'I can build short requests and questions using familiar sentence patterns.', th: 'ฉันสร้างคำขอและคำถามสั้น ๆ จากรูปประโยคที่คุ้นเคยได้' },
-  { id: 'cd3', en: 'I can ask for clarification or an alternative when an item is unavailable.', th: 'ฉันถามให้ชัดเจนหรือขอสิ่งอื่นแทนได้ เมื่อของที่ต้องการไม่มี' },
+  { id: 'cd3', en: 'I can ask for clarification or an alternative when an item is unavailable.', th: 'ฉันขอให้อีกฝ่ายพูดซ้ำหรืออธิบายให้ชัดขึ้น หรือขอสิ่งอื่นแทนได้ เมื่อของที่ต้องการไม่มี' },
   { id: 'cd4', en: 'I can check a price, total and change using simple English.', th: 'ฉันตรวจราคา ราคารวม และเงินทอนเป็นภาษาอังกฤษง่าย ๆ ได้' },
   { id: 'cd5', en: 'I can adapt the language to a different food or real-life situation.', th: 'ฉันปรับภาษาไปใช้กับอาหารอื่นหรือสถานการณ์จริงอื่นได้' },
 ]);
