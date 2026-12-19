@@ -21,6 +21,12 @@ export interface VocabularyProgress {
   exampleViewed: boolean;
   exposedAt: string | null;
   firstRetrievalCorrect: boolean | null;
+  /**
+   * The same first attempt, and it was right with no hint and no model shown
+   * before it (STEP 01). Null = not attempted yet, or saved by an older build
+   * that did not keep this (unknown, never guessed).
+   */
+  firstRetrievalUnaided: boolean | null;
   latestRetrievalCorrect: boolean | null;
   retrievalAttempts: number;
   sentenceUseCount: number;
@@ -45,6 +51,7 @@ export const newProgress = (learnerId: string, wordId: WordId): VocabularyProgre
   exampleViewed: false,
   exposedAt: null,
   firstRetrievalCorrect: null,
+  firstRetrievalUnaided: null,
   latestRetrievalCorrect: null,
   retrievalAttempts: 0,
   sentenceUseCount: 0,
@@ -107,6 +114,8 @@ export function recordRetrieval(
     [wordId]: {
       ...p,
       firstRetrievalCorrect: p.firstRetrievalCorrect ?? a.correct,
+      // Set once, with the first attempt. A word first tried by an older build keeps "unknown" (null).
+      firstRetrievalUnaided: p.firstRetrievalCorrect === null ? a.unaidedFirst : p.firstRetrievalUnaided,
       latestRetrievalCorrect: a.correct,
       retrievalAttempts: p.retrievalAttempts + 1,
       lastReviewedAt: a.at,
@@ -125,7 +134,13 @@ export function recordSentenceUse(v: VocabularyState, learnerId: string, wordIds
   return out;
 }
 
-/** Words used in a confirmed Lunch Mission turn (spec §10.3 "used in paired interaction"). */
+/**
+ * Target words in a Lunch Mission turn that THIS learner spoke and the partner
+ * confirmed (spec §10.3 "used in paired interaction"). Evidence type: target
+ * word associated with a partner-confirmed turn. It is not checked speech: the
+ * app does not hear what was said. The caller must pass only the learner's own
+ * turns (never the partner's or a guest's).
+ */
 export function recordInteractionUse(v: VocabularyState, learnerId: string, wordIds: readonly WordId[]): VocabularyState {
   const out = { ...v };
   for (const id of wordIds) {
@@ -135,7 +150,12 @@ export function recordInteractionUse(v: VocabularyState, learnerId: string, word
   return out;
 }
 
-/** Words the learner used in the Transfer conversation (spec §10.3 "used in transfer"). */
+/**
+ * Words in the learner's own lines of the Transfer talk steps they said they
+ * did, confirmed by their partner (spec §10.3 "used in transfer"). Evidence
+ * type: self-reported with partner confirmation; words only in the partner's
+ * lines are never passed here.
+ */
 export function recordTransferUse(v: VocabularyState, learnerId: string, wordIds: readonly WordId[]): VocabularyState {
   const out = { ...v };
   for (const id of wordIds) {

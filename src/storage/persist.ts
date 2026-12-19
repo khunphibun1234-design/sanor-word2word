@@ -11,6 +11,7 @@ import { initialCycle } from '../learning/cycle/wordLinkLife';
 import { afterImmediate, openLessonEnd, type ReviewWords } from '../learning/review/scheduler';
 import { emptyTransfer } from '../learning/transfer/transfer';
 import { emptySpeaking } from '../assessment/speakingEvidence';
+import { migrateV7toV8 } from './migrateV8';
 
 export const STATE_KEY = `${STORAGE_PREFIX}:state`;
 export const BACKUP_KEY = `${STORAGE_PREFIX}:state-backup`;
@@ -44,6 +45,19 @@ export const MIGRATIONS: Record<number, Migration> = {
   5: (s) => ({ ...s, schemaVersion: 6, speaking: emptySpeaking() }),
   // v6 (Phase 08) → v7 (Phase 09): no two-device room existed yet.
   6: (s) => ({ ...s, schemaVersion: 7, pair: { ...(s.pair as object), link: null } }),
+  // v7 (Phases 09–10, builds ≤ 0.12.0) → v8 (STEP 01): re-derive learning evidence from stored records;
+  // unknown stays unknown (null) and an evidenceAudit marker records what could not be verified.
+  7: (s) => migrateV7toV8(s),
+  // v8 (STEP 01, build 0.13.0) → v9 (STEP 01.1): mission attempt history starts now. The current mission (if any)
+  // stays the current attempt; an attempt replaced before this update cannot be recovered, so it is never invented:
+  // a learner who had already reached the Lunch Mission is marked 'earlier-attempts-unknown'.
+  8: (s) => {
+    const pair = (s.pair ?? {}) as Record<string, unknown>;
+    if (Array.isArray(pair.history) && typeof pair.historyCoverage === 'string') return { ...s, schemaVersion: 9 };
+    const completed = ((s.cycle as { completed?: Record<string, string> } | undefined)?.completed ?? {}) as Record<string, string>;
+    const reached = !!pair.mission || !!pair.link || !!pair.room || !!completed.interact;
+    return { ...s, schemaVersion: 9, pair: { ...pair, history: [], historyCoverage: reached ? 'earlier-attempts-unknown' : 'complete' } };
+  },
 };
 
 export interface KeyValueStore {
@@ -69,7 +83,7 @@ export function createInitialState(): AppState {
     build: null,
     responses: [],
     personalise: { choices: null, cardGeneratedAt: null },
-    pair: { room: null, mission: null, link: null },
+    pair: { room: null, mission: null, link: null, history: [], historyCoverage: 'complete' },
     transfer: emptyTransfer(),
     reflections: [],
     review: { words: {}, session: null, sessionStep: { round: 0 } },

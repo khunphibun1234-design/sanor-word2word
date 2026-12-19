@@ -29,7 +29,12 @@ export interface ReviewWord {
   /** Local day it is due, or null while waiting for the end of the lesson. */
   dueOn: string | null;
   lastReviewedAt: string | null;
-  reviews: { step: ReviewStep; at: string; correct: boolean }[];
+  /**
+   * `correct` = right on the first attempt with no help. For the immediate
+   * review (Stage 3 Retrieve) it is the word's first retrieval attempt; null
+   * = unknown (saved by an older build, which wrote "true" for every word).
+   */
+  reviews: { step: ReviewStep; at: string; correct: boolean | null }[];
 }
 export type ReviewWords = Partial<Record<WordId, ReviewWord>>;
 
@@ -43,12 +48,16 @@ export const isDue = (w: ReviewWord | undefined, today: string) => !!w && w.step
 
 const nextStep = (s: ReviewStep): ReviewStep | null => REVIEW_STEPS[REVIEW_STEPS.indexOf(s) + 1] ?? null;
 
-/** Retrieve (the immediate review) is done: every word waits for the end-of-lesson review. */
-export function afterImmediate(words: ReviewWords, at: string): ReviewWords {
+/**
+ * Retrieve (the immediate review) is done: every word waits for the
+ * end-of-lesson review. `firstUnaided` = each word's real first retrieval
+ * result (right, no help); a word without one is recorded as unknown (null).
+ */
+export function afterImmediate(words: ReviewWords, at: string, firstUnaided: Partial<Record<WordId, boolean | null>> = {}): ReviewWords {
   const out = { ...words };
   for (const id of WORD_IDS) {
     if (out[id]) continue;
-    out[id] = { wordId: id, step: 'lesson-end', dueOn: null, lastReviewedAt: at, reviews: [{ step: 'immediate', at, correct: true }] };
+    out[id] = { wordId: id, step: 'lesson-end', dueOn: null, lastReviewedAt: at, reviews: [{ step: 'immediate', at, correct: firstUnaided[id] ?? null }] };
   }
   return out;
 }

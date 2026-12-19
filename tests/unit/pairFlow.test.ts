@@ -204,7 +204,8 @@ describe('Two devices through the store', () => {
     await flush();
     expect(view(host.app).link).toMatchObject({ status: 'closed', closedReason: 'left' });
     host.app.getState().playOnOneDevice();
-    expect(view(host.app)).toEqual({ room: null, mission: null, link: null });
+    // Schema v9: the room closed before any turn, so there is no attempt evidence to keep in the history.
+    expect(view(host.app)).toEqual({ room: null, mission: null, link: null, history: [], historyCoverage: 'complete' });
     await host.app.getState().createPairRoom();
     expect(view(host.app).room!.mode).toBe('local');
   });

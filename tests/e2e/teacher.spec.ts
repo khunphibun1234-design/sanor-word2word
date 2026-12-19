@@ -39,7 +39,7 @@ const FILES = [
   {
     name: 'b.json',
     mimeType: 'application/json',
-    buffer: Buffer.from(learnerFile(2, { progress: { currentStage: 'build', stagesCompleted: ['encounter', 'notice', 'retrieve'], mapCompleted: false }, retrieval: { words: 10, attempted: 10, firstCorrect: 3, latestCorrect: 7 }, speaking: { evidenceModes: [], recording: 'none', peerChecks: 0, selfConfirmed: false, lastEvidenceAt: null } })),
+    buffer: Buffer.from(learnerFile(2, { progress: { currentStage: 'build', stagesCompleted: ['encounter', 'notice', 'retrieve'], mapCompleted: false }, retrieval: { words: 10, attempted: 10, firstCorrect: 3, latestCorrect: 7, firstUnaided: 2, firstUnaidedKnown: 10 }, speaking: { evidenceModes: [], recording: 'none', peerChecks: 0, selfConfirmed: false, lastEvidenceAt: null } })),
   },
   { name: 'c.json', mimeType: 'application/json', buffer: Buffer.from(learnerFile(3, { speaking: { evidenceModes: ['optional_audio'], recording: 'on-device', peerChecks: 0, selfConfirmed: false, lastEvidenceAt: T0 } })) },
   { name: 'broken.json', mimeType: 'application/json', buffer: Buffer.from(learnerFile(4).replace('"A2"', '"<script>"')) },
@@ -113,6 +113,15 @@ test.describe('Teacher Dashboard (spec §12, D4)', () => {
     await expect(row(page, 1).getByTestId('speaking-cell')).toHaveText('Speaking not assessed');
     await expect(row(page, 2).getByTestId('speaking-cell')).toHaveText('No speaking evidence · not assessed');
     await expect(row(page, 3)).toContainText('On learner device');
+    // STEP 01.1: First Attempt, Unaided, Latest and Support Status are separate columns with their denominators.
+    await expect(row(page, 2).getByTestId('first-cell')).toHaveText('3/10');
+    await expect(row(page, 2).getByTestId('unaided-cell')).toHaveText('2/10');
+    await expect(row(page, 2).getByTestId('latest-cell')).toHaveText('7/10');
+    await expect(row(page, 2).getByTestId('support-status-cell')).toHaveText('Needs More Support');
+    // A file from an older build has no unaided record: "Unavailable", never 0.
+    await expect(row(page, 1).getByTestId('unaided-cell')).toHaveText('Unavailable');
+    await expect(row(page, 1).getByTestId('support-status-cell')).toHaveText('Unavailable');
+    await expect(page.getByTestId('word-columns-help')).toContainText('not a grade');
     await expect(page.getByTestId('teacher-counts')).toContainText('3 speaking not assessed');
     // Names only when the learner allowed it AND the teacher shows them.
     await expect(page.getByTestId('teacher-table')).not.toContainText('Mali');

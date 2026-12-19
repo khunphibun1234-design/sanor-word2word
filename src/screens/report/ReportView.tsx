@@ -5,7 +5,8 @@ import { STAGE_META } from '../../learning/cycle/wordLinkLife';
 import { DIMENSIONS } from '../../learning/vocabulary/exposure';
 import { WORD_IDS } from '../../missions/map01-canteen/content';
 import { CAN_DO, CAN_DO_LEVEL_TEXT, partner, type CanDoId } from '../../missions/map01-canteen/transfer';
-import type { LearnerReport } from '../../report/report';
+import { supportOf, type LearnerReport } from '../../report/report';
+import { SUPPORT_LABEL, unaidedText } from '../../learning/support/supportStatus';
 import { scoresOf, type SpeakingAssessment, type TeacherLearner } from '../../teacher/dashboard';
 import { DIM_LABEL } from '../summary/SummaryScreen';
 import { MODE_TEXT } from '../speaking/SpeakingScreen';
@@ -50,6 +51,17 @@ export function ReportView({ report: r, teacher, label }: { report: LearnerRepor
           <li>Map 01 complete: {yes(r.progress.mapCompleted)}</li>
           <li>
             Lunch Mission: Customer role {yes(r.roles.customer)} · Vendor role {yes(r.roles.vendor)}
+            {r.missions && r.missions.attempts.length > 0 ? (
+              <span className="muted" data-testid="report-missions">
+                {' '}· attempts: {r.missions.attempts.length} ({r.missions.attempts.filter((a) => a.status === 'completed').length} completed)
+                {r.missions.coverage === 'earlier-attempts-unknown' ? ', earlier attempts before an update not recorded' : ''}
+              </span>
+            ) : null}
+            {r.pair?.mode ? (
+              <span className="muted" data-testid="report-pair">
+                {' '}· {r.pair.mode === 'local' ? 'one device' : 'two devices'}, learner was Player {r.pair.learnerPlayer === 'p2' ? 2 : 1}
+              </span>
+            ) : null}
           </li>
           <li>
             Motivation: ★ {r.motivation.stars} · {r.motivation.xp} XP{r.motivation.badges ? ` · ${r.motivation.badges} badge` : ''} <span className="muted">(not a test score)</span>
@@ -62,13 +74,36 @@ export function ReportView({ report: r, teacher, label }: { report: LearnerRepor
         <ul>
           <li>Words viewed: {r.words.viewed} of 10</li>
           <li data-testid="report-retrieval">
-            Remembering words: first try <strong>{r.retrieval.firstCorrect}/{r.retrieval.attempted}</strong> · latest <strong>{r.retrieval.latestCorrect}/{r.retrieval.attempted}</strong>
+            Remembering words: first try <strong>{r.retrieval.firstCorrect}/{r.retrieval.attempted}</strong>
+            {r.retrieval.firstUnaided !== undefined ? (
+              <>
+                {' '}· first try without help <strong data-testid="report-retrieval-unaided">{r.retrieval.firstUnaided}/{r.retrieval.firstUnaidedKnown}</strong>
+                {r.retrieval.firstUnaidedKnown! < r.retrieval.attempted ? <span className="muted"> (help unknown for {r.retrieval.attempted - r.retrieval.firstUnaidedKnown!} older answers)</span> : null}
+              </>
+            ) : (
+              <span className="muted"> · without help: not recorded by this build</span>
+            )}{' '}
+            · latest <strong>{r.retrieval.latestCorrect}/{r.retrieval.attempted}</strong>
+          </li>
+          <li data-testid="report-support">
+            Support status (words without help, provisional): <strong>{SUPPORT_LABEL[supportOf(r).status]}</strong> · {unaidedText(supportOf(r))}
+            <span className="muted"> · for planning practice only; not a grade or a CEFR level</span>
           </li>
           <li data-testid="report-build">
-            Building sentences: first try <strong>{r.build.firstCorrect}/{r.build.attempted}</strong> · latest <strong>{r.build.latestCorrect}/{r.build.attempted}</strong>
+            Building sentences: first try <strong>{r.build.firstCorrect}/{r.build.attempted}</strong>
+            {r.build.firstUnaided !== undefined ? (
+              <>
+                {' '}· without help <strong data-testid="report-build-unaided">{r.build.firstUnaided}/{r.build.attempted}</strong> · after a hint {r.build.afterHint} · only after the model {r.build.afterModel}
+              </>
+            ) : (
+              <span className="muted"> · without help: not recorded by this build</span>
+            )}{' '}
+            · latest <strong>{r.build.latestCorrect}/{r.build.attempted}</strong>
           </li>
-          <li>
-            Hints used: {r.hints.total} (words {r.hints.retrieve}, sentences {r.hints.build}, mission {r.hints.interact}, transfer {r.hints.transfer})
+          <li data-testid="report-hints">
+            Hints used: {r.hints.total} (words {r.hints.retrieve}, sentences {r.hints.build}, mission {r.hints.interact}
+            {r.hints.interactPartner !== undefined ? ' asked by the learner' : ''}, transfer {r.hints.transfer})
+            {r.hints.interactPartner ? <span className="muted"> · partner’s mission hints, not counted: {r.hints.interactPartner}</span> : null}
           </li>
           <li>
             Review: {r.review.dueToday} due today{r.review.nextDue ? ` · next ${r.review.nextDue}` : ''} · remembered after a delay: {r.review.retainedWords} of 10
@@ -81,6 +116,14 @@ export function ReportView({ report: r, teacher, label }: { report: LearnerRepor
             </span>
           ))}
         </p>
+        <p className="muted small" data-testid="report-dims-note">
+          Pair talk = the word was in a Lunch Mission line the learner said and the partner understood. New place = the word was in the learner’s own line of a Transfer step the pair said they did. Neither is checked speech.
+        </p>
+        {r.evidenceAudit ? (
+          <p className="muted small" data-testid="report-evidence-audit">
+            Some of this evidence comes from an older build and was re-checked on update: first try without help {r.evidenceAudit.firstUnaided}, pair talk {r.evidenceAudit.interactionUse}, new place {r.evidenceAudit.transferUse}.
+          </p>
+        ) : null}
       </section>
 
       <section className="report-sec" data-testid="report-transfer">
@@ -89,6 +132,7 @@ export function ReportView({ report: r, teacher, label }: { report: LearnerRepor
           Transfer: {yes(r.transfer.completed)}
           {r.transfer.partnerType ? ` · with ${partner(r.transfer.partnerType).label}` : ''}
           {r.transfer.completed ? ` · ${r.transfer.changedCount} details changed · ${r.transfer.functions} talk steps` : ''}
+          {r.transfer.completed && r.transfer.talkCardUsed !== undefined ? (r.transfer.talkCardUsed ? ' · model lines (talk card) shown' : ' · without the model lines') : ''}
         </p>
         {r.reflection ? (
           <ul className="small">

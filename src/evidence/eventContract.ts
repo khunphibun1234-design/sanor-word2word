@@ -62,6 +62,8 @@ export const EVIDENCE_EVENT_NAMES = [
   'speaking_evidence_added',
   'speaking_evidence_deleted',
   'learning_report_exported',
+  // STEP 01.1: a Lunch Mission attempt (one room) was kept in the history before a new one started.
+  'mission_attempt_archived',
 ] as const;
 export type EvidenceEventName = (typeof EVIDENCE_EVENT_NAMES)[number];
 

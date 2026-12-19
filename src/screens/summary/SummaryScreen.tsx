@@ -9,8 +9,8 @@ export const DIM_LABEL: Record<Dimension, { short: string; long: string }> = {
   audioRecognised: { short: 'Sound', long: 'Knew it by sound' },
   formRetrieved: { short: 'Spelling', long: 'Wrote it from memory' },
   usedInSentence: { short: 'Sentence', long: 'Used it in a sentence' },
-  usedInInteraction: { short: 'Pair talk', long: 'Used it in the Lunch Mission' },
-  usedInTransfer: { short: 'New place', long: 'Used it in the Transfer talk' },
+  usedInInteraction: { short: 'Pair talk', long: 'In a Lunch Mission line you said and your partner understood (not checked speech)' },
+  usedInTransfer: { short: 'New place', long: 'In your own line of a Transfer step you and your partner said you did (self-report)' },
   retainedAfterDelay: { short: 'Kept', long: 'Remembered it a day or more later' },
 };
 

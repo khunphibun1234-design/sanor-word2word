@@ -296,6 +296,18 @@ test.describe('Stage 5 Personalise and Stage 6 Interact (local pass-and-play)', 
 
     await page.getByTestId('interact-done').click();
     await expect(page.getByTestId('transfer-screen')).toBeVisible();
+
+    // STEP 01.1: a deliberate replay keeps the finished attempt and starts a new one; nothing is taken away.
+    await page.locator('.stop[data-stage="interact"]').click();
+    await expect(page.getByTestId('mission-complete')).toBeVisible();
+    await page.getByTestId('mission-replay').click();
+    await expect(page.getByTestId('pair-intro')).toBeVisible();
+    const after = await saved(page);
+    expect(after.pair.history.map((h: { status: string; roundsPlayed: number; learnerPlayer: string }) => [h.status, h.roundsPlayed, h.learnerPlayer])).toEqual([['completed', 2, 'p1']]);
+    expect(after.pair.mission).toBeNull();
+    expect(after.cycle.completed.interact).toBeTruthy();
+    expect(after.rewards.stars).toBe(s.rewards.stars);
+    expect(await named(page, 'mission_attempt_archived')).toHaveLength(1);
   });
 
   test('four-level hints: goal, key words, frame, then a neutral audio model; three misses allow "show the answer"', async ({ page }) => {

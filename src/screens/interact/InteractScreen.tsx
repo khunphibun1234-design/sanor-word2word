@@ -459,6 +459,10 @@ export function MissionComplete({ mission, onDone, me }: { mission: M.MissionSta
       <button type="button" className="btn btn-primary btn-block" onClick={onDone} data-testid="interact-done">
         Next: Transfer challenge <span aria-hidden="true">→</span>
       </button>
+      {/* A deliberate replay starts a NEW mission attempt; this one is kept in the history. */}
+      <button type="button" className="btn btn-ghost btn-block" onClick={() => useApp.getState().replayMission()} data-testid="mission-replay">
+        Play the Lunch Mission again
+      </button>
     </section>
   );
 }

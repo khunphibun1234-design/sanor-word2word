@@ -29,6 +29,8 @@ import { PAIR_AUTH_KEY } from '../pair/realtime/adapter';
 import type { PairAction, PairError, PairResponse, PairView } from '../pair/realtime/protocol';
 import { word, type WordId } from '../missions/map01-canteen/content';
 import { XP } from '../rewards/xp';
+import { LOCAL_LEARNER } from '../evidence/ownership';
+import { archiveCurrent } from '../learning/mission/history';
 import * as S from '../assessment/speakingEvidence';
 import { defaultAudioStore, type AudioStore } from '../audio/audioStore';
 import { buildReport, reportFileName, type LearnerReport } from '../report/report';
@@ -123,6 +125,12 @@ export interface AppStore {
   leaveRemote(): Promise<void>;
   /** Forget the two-device room and play on this device only (local pass-and-play). */
   playOnOneDevice(): void;
+  /**
+   * Deliberately play the Lunch Mission again after it was completed (or after a two-phone room closed).
+   * The finished attempt is kept in the history; a new room = a new attempt. Nothing else is reset:
+   * stages, words, reviews, XP and stars stay. Returns false when there is nothing to replay.
+   */
+  replayMission(): boolean;
   // Stage 7 Transfer (Phase 07)
   transferPartner(type: PartnerType): void;
   transferDetail<K extends keyof TransferDetails>(key: K, value: TransferDetails[K]): void;
@@ -298,10 +306,10 @@ export const createAppStore = (storage: KeyValueStore | null = browserStore(), a
           const def = turnDef(t.turnId);
           const speaker = M.playerFor(round, t.speaker);
           const iSpoke = speaker === me;
-          if (iSpoke && t.hintLevel > (bt?.hintLevel ?? 0)) record('hint_requested', 'interact', { activityId: t.turnId, round: round.round, role: t.speaker, level: t.hintLevel, mode: 'realtime' });
+          if (iSpoke && t.hintLevel > (bt?.hintLevel ?? 0)) record('hint_requested', 'interact', { activityId: t.turnId, round: round.round, role: t.speaker, player: speaker, evidenceOwner: 'learner', level: t.hintLevel, mode: 'realtime' });
           t.attempts.slice(bt?.attempts.length ?? 0).forEach((a, k) => {
             const n = (bt?.attempts.length ?? 0) + k + 1;
-            record('speaking_turn_marked', 'interact', { round: round.round, turnId: t.turnId, fn: def.fn, speakerRole: t.speaker, speaker, hintLevel: a.hintLevel, attempt: n, listenerCorrect: a.correct, revealed: false, mode: 'realtime' });
+            record('speaking_turn_marked', 'interact', { round: round.round, turnId: t.turnId, fn: def.fn, speakerRole: t.speaker, speaker, learnerPlayer: me, learnerRole: iSpoke ? 'speaker' : 'listener', hintLevel: a.hintLevel, attempt: n, listenerCorrect: a.correct, revealed: false, mode: 'realtime' });
             // The listener answered on this device: that answer is this learner's response.
             if (!iSpoke) next = addResponse(next, `M${round.round}-${t.turnId}-${t.seq}`, n, { value: a.value, correct: a.correct, hintLevel: a.hintLevel, responseTimeMs: 0, at: a.at });
             if (a.correct) next = { ...next, rewards: { ...next.rewards, xp: next.rewards.xp + XP.speakingTurn } };
@@ -309,7 +317,7 @@ export const createAppStore = (storage: KeyValueStore | null = browserStore(), a
             if (a.correct && iSpoke && next.learner) next = { ...next, vocabulary: recordInteractionUse(next.vocabulary, next.learner.learnerId, turnWords(t.turnId, a.value)) };
           });
           if (t.revealed && !bt?.revealed) {
-            record('speaking_turn_marked', 'interact', { round: round.round, turnId: t.turnId, fn: def.fn, speakerRole: t.speaker, speaker, hintLevel: t.hintLevel, attempt: t.attempts.length, listenerCorrect: false, revealed: true, mode: 'realtime' });
+            record('speaking_turn_marked', 'interact', { round: round.round, turnId: t.turnId, fn: def.fn, speakerRole: t.speaker, speaker, learnerPlayer: me, learnerRole: iSpoke ? 'speaker' : 'listener', hintLevel: t.hintLevel, attempt: t.attempts.length, listenerCorrect: false, revealed: true, mode: 'realtime' });
             next = { ...next, rewards: { ...next.rewards, xp: next.rewards.xp + XP.speakingTurnRevealed } };
           }
         }
@@ -346,7 +354,7 @@ export const createAppStore = (storage: KeyValueStore | null = browserStore(), a
       const v = r.view;
       if (mode === 'host') record('pair_room_created', 'interact', { mode: 'realtime' });
       // A fresh link with no mission yet and status 'open', so applyView records everything from the start.
-      commit({ ...data, pair: { room: null, mission: null, link: { ...linkOf(v), status: 'open' } } });
+      commit({ ...data, pair: { ...keepHistory(data), room: null, mission: null, link: { ...linkOf(v), status: 'open' } } });
       set({ pairError: null, pendingJoin: null, pairSecret: mode === 'host' && r.code && r.token ? { code: r.code, link: joinLink(typeof location === 'undefined' ? '' : location.href, v.roomId, r.token) } : null });
       applyView(v);
       startWatch(v.roomId);
@@ -551,7 +559,19 @@ export const createAppStore = (storage: KeyValueStore | null = browserStore(), a
         if (link.status !== 'closed') void remote.leave(link.roomId);
         stopWatching();
         set({ pairSecret: null, pairLinkStatus: null, pairError: null });
-        commit({ ...data, pair: { room: null, mission: null, link: null } });
+        commit({ ...data, pair: { ...keepHistory(data), room: null, mission: null, link: null } });
+      },
+
+      replayMission() {
+        const data = get().data;
+        const { mission, link } = data.pair;
+        const finished = !!mission?.completedAt || link?.status === 'closed';
+        if (!data.learner || !finished) return false;
+        if (link && link.status !== 'closed') void remote.leave(link.roomId);
+        stopWatching();
+        set({ pairSecret: null, pairLinkStatus: null, pairError: null });
+        commit({ ...data, pair: { ...keepHistory(data), room: null, mission: null, link: null } });
+        return true;
       },
 
       viewClue(wordId) {
@@ -705,7 +725,11 @@ export const createAppStore = (storage: KeyValueStore | null = browserStore(), a
           const before = next;
           next = completeIfReady(next, 'retrieve', true, 'retrieve_completed', { items: sum.items, firstAttemptCorrect: sum.firstAttemptCorrect, unaidedFirstAttempt: sum.unaidedFirstAttempt, hintsUsed: sum.hintsUsed, round: moved.round }, XP.retrieveComplete);
           // Retrieve is the immediate review (spec §10.2); every word now waits for the end-of-lesson review.
-          if (next !== before) next = { ...next, review: { ...next.review, words: afterImmediate(next.review.words, moved.finishedAt) } };
+          if (next !== before) {
+            // The immediate review's result per word is the word's real first retrieval attempt (right, no help).
+            const firstUnaided = Object.fromEntries(Object.entries(next.vocabulary).map(([id, p]) => [id, p?.firstRetrievalUnaided ?? null]));
+            next = { ...next, review: { ...next.review, words: afterImmediate(next.review.words, moved.finishedAt, firstUnaided) } };
+          }
         }
         commit(next);
       },
@@ -924,7 +948,7 @@ export const createAppStore = (storage: KeyValueStore | null = browserStore(), a
         const room = await pairService.createRoom(data.learner.learnerId, new Date());
         record('pair_room_created', 'interact', { mode: room.mode });
         const now = get().data; // state may have changed while hashing
-        commit({ ...now, pair: { room, mission: null, link: null } });
+        commit({ ...now, pair: { ...keepHistory(now), room, mission: null, link: null } });
       },
 
       joinPairRoom(code) {
@@ -941,7 +965,7 @@ export const createAppStore = (storage: KeyValueStore | null = browserStore(), a
         record('pair_joined', 'interact', { mode: r.room.mode });
         record('role_assigned', 'interact', { round: 1, player: 'p1', role: 'customer' });
         record('role_assigned', 'interact', { round: 1, player: 'p2', role: 'vendor' });
-        commit({ ...data, pair: { room: r.room, mission, link: null } });
+        commit({ ...data, pair: { ...data.pair, room: r.room, mission, link: null } });
         return null;
       },
 
@@ -962,7 +986,9 @@ export const createAppStore = (storage: KeyValueStore | null = browserStore(), a
         const t = M.openTurn(m);
         const r = M.requestHint(m);
         if (!r.ok || !t) return;
-        record('hint_requested', 'interact', { activityId: t.turnId, round: M.currentRound(m).round, role: t.speaker, level: r.state.level });
+        // The speaker asks for the hint: the learner's own help only when the learner (Player 1) is the speaker.
+        const player = M.playerFor(M.currentRound(m), t.speaker);
+        record('hint_requested', 'interact', { activityId: t.turnId, round: M.currentRound(m).round, role: t.speaker, player, evidenceOwner: player === LOCAL_LEARNER ? 'learner' : 'partner', level: r.state.level });
         commit({ ...data, pair: { ...data.pair, mission: r.state.mission } });
       },
 
@@ -987,13 +1013,18 @@ export const createAppStore = (storage: KeyValueStore | null = browserStore(), a
         if (!r.ok) return;
         const def = turnDef(t.turnId);
         const n = r.state.record.attempts.length;
+        // On one device the registered learner is Player 1; Player 2 is a guest partner with no learner record.
+        const speaker = M.playerFor(round, t.speaker);
+        const learnerSpoke = speaker === LOCAL_LEARNER;
         // Interaction evidence, not a speaking score (spec §9.2): who spoke, which function, help used, whether the listener understood.
-        record('speaking_turn_marked', 'interact', { round: round.round, turnId: t.turnId, fn: def.fn, speakerRole: t.speaker, speaker: M.playerFor(round, t.speaker), hintLevel: t.hintLevel, attempt: n, listenerCorrect: r.state.correct, revealed: false });
+        record('speaking_turn_marked', 'interact', { round: round.round, turnId: t.turnId, fn: def.fn, speakerRole: t.speaker, speaker, learnerPlayer: LOCAL_LEARNER, learnerRole: learnerSpoke ? 'speaker' : 'listener', hintLevel: t.hintLevel, attempt: n, listenerCorrect: r.state.correct, revealed: false });
         let next: AppState = { ...data, pair: { ...data.pair, mission: r.state.mission } };
-        next = addResponse(next, `M${round.round}-${t.turnId}-${t.seq}`, n, { value, correct: r.state.correct, hintLevel: t.hintLevel, responseTimeMs: 0, at });
+        // The listener's answer is the learner's response only when the learner was the listener (as on two devices).
+        if (!learnerSpoke) next = addResponse(next, `M${round.round}-${t.turnId}-${t.seq}`, n, { value, correct: r.state.correct, hintLevel: t.hintLevel, responseTimeMs: 0, at });
+        // XP is a pair game reward (motivation only), not evidence: both players share the device.
         if (r.state.correct) next = { ...next, rewards: { ...next.rewards, xp: next.rewards.xp + XP.speakingTurn } };
-        // Words really used in a turn the listener understood (spec §10.3). A revealed turn does not count.
-        if (r.state.correct && data.learner) next = { ...next, vocabulary: recordInteractionUse(next.vocabulary, data.learner.learnerId, turnWords(t.turnId, value)) };
+        // Target words of a turn the LEARNER spoke and the partner understood (spec §10.3). Never the guest's turns; a revealed turn does not count.
+        if (r.state.correct && learnerSpoke && data.learner) next = { ...next, vocabulary: recordInteractionUse(next.vocabulary, data.learner.learnerId, turnWords(t.turnId, value)) };
         commit(afterTurn(next, m));
       },
 
@@ -1006,7 +1037,8 @@ export const createAppStore = (storage: KeyValueStore | null = browserStore(), a
         const round = M.currentRound(m);
         const r = M.reveal(m, new Date().toISOString());
         if (!r.ok) return;
-        record('speaking_turn_marked', 'interact', { round: round.round, turnId: t.turnId, fn: turnDef(t.turnId).fn, speakerRole: t.speaker, speaker: M.playerFor(round, t.speaker), hintLevel: t.hintLevel, attempt: t.attempts.length, listenerCorrect: false, revealed: true });
+        const speaker = M.playerFor(round, t.speaker);
+        record('speaking_turn_marked', 'interact', { round: round.round, turnId: t.turnId, fn: turnDef(t.turnId).fn, speakerRole: t.speaker, speaker, learnerPlayer: LOCAL_LEARNER, learnerRole: speaker === LOCAL_LEARNER ? 'speaker' : 'listener', hintLevel: t.hintLevel, attempt: t.attempts.length, listenerCorrect: false, revealed: true });
         const next: AppState = { ...data, pair: { ...data.pair, mission: r.state.mission }, rewards: { ...data.rewards, xp: data.rewards.xp + XP.speakingTurnRevealed } };
         commit(afterTurn(next, m));
       },
@@ -1126,6 +1158,18 @@ export const createAppStore = (storage: KeyValueStore | null = browserStore(), a
     };
 
     // Declared after `return` but hoisted: evidence when a round ends, and Interact completion when both roles are done.
+    /**
+     * Before the current mission is replaced: keep its summary in the history (owner decision 03).
+     * Returns the pair fields to spread; records one event when an attempt is added.
+     */
+    function keepHistory(data: AppState): Pick<AppState['pair'], 'history' | 'historyCoverage'> {
+      const before = data.pair.history;
+      const history = archiveCurrent(before, data.pair, new Date());
+      const added = history.at(-1);
+      if (added && !before.some((h) => h.attemptId === added.attemptId)) record('mission_attempt_archived', 'interact', { attempt: history.length, status: added.status, mode: added.mode, rounds: added.roundsPlayed, learnerTurnsUnderstood: added.learnerTurnsUnderstood });
+      return { history, historyCoverage: data.pair.historyCoverage };
+    }
+
     function afterTurn(next: AppState, before: M.MissionState): AppState {
       const m = next.pair.mission;
       if (!m) return next;

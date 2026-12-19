@@ -15,9 +15,17 @@ describe('spaced review scheduler (spec §10.2)', () => {
   it('Retrieve (immediate) puts every word on the end-of-lesson step, not yet due', () => {
     const w = S.afterImmediate({}, day(2026, 12, 15).toISOString());
     expect(Object.keys(w)).toHaveLength(10);
-    for (const id of WORD_IDS) expect(w[id]).toMatchObject({ step: 'lesson-end', dueOn: null, reviews: [{ step: 'immediate', correct: true }] });
+    // STEP 01 (D8): without Retrieve results the immediate outcome is unknown (null), never a fabricated true.
+    for (const id of WORD_IDS) expect(w[id]).toMatchObject({ step: 'lesson-end', dueOn: null, reviews: [{ step: 'immediate', correct: null }] });
     expect(S.dueWords(w, day(2026, 12, 15))).toEqual([]);
     expect(S.queue(w, day(2026, 12, 15)).every((r) => !r.due)).toBe(true);
+  });
+
+  it('the immediate review records each word’s real unaided first Retrieve answer', () => {
+    const w = S.afterImmediate({}, day(2026, 12, 15).toISOString(), { W01: true, W02: false });
+    expect(w.W01!.reviews).toEqual([{ step: 'immediate', at: expect.any(String), correct: true }]);
+    expect(w.W02!.reviews[0]!.correct).toBe(false);
+    expect(w.W03!.reviews[0]!.correct).toBeNull();
   });
 
   it('the end of the lesson makes the review due today, once', () => {
