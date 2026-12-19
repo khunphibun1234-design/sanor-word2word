@@ -65,6 +65,18 @@ Database: apply `supabase/migrations/*.sql`. Function: `npm run build:edge`, the
 `.github/workflows/deploy-pages.yml` builds and publishes on every push to `main` (unit tests must pass) at `https://<owner>.github.io/<repository>/`.
 One-time setup: Settings → Pages → Build and deployment → Source: **GitHub Actions** (a private repository needs a paid GitHub plan).
 
+### Web deployment (Vercel, optional)
+
+`vercel.json` sets the Vite build (`npm ci`, `npm run build`, output `dist`), serves `index.html` for any other path
+(the app routes by `#hash`), caches hashed `assets/` for a year and always revalidates `sw.js`, `index.html` and the
+web manifest so a new version reaches players. The base path is `/` (leave `BASE_PATH` unset).
+
+One-time setup: vercel.com → Add New → Project → import this repository. For two-phone play add the environment
+variables `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` (publishable key only — never a service-role or
+secret key). Without them the game runs in one-phone mode. `main` becomes the production site; every pull request gets
+a preview link. Learner progress is stored per domain, so progress on GitHub Pages does not appear on the Vercel domain
+(use the in-game export/import).
+
 ## Project layout
 
 ```text
