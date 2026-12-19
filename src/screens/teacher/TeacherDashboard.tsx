@@ -5,7 +5,8 @@ import { useApp } from '../../app/store';
 import { CRITERION, meetsCriterion, RUBRIC, type RubricDimension, type RubricScores } from '../../assessment/rubric';
 import { EVIDENCE_MODES, type EvidenceMode } from '../../assessment/speakingEvidence';
 import { STAGES, STAGE_META } from '../../learning/cycle/wordLinkLife';
-import { buildReport, MAX_REPORT_BYTES } from '../../report/report';
+import { buildReport, MAX_REPORT_BYTES, supportOf, type LearnerReport } from '../../report/report';
+import { SUPPORT_LABEL, unaidedText } from '../../learning/support/supportStatus';
 import { downloadText } from '../../report/download';
 import * as D from '../../teacher/dashboard';
 import { useTeacher, type ImportOutcome } from '../../teacher/teacherStore';
@@ -252,7 +253,18 @@ function Dashboard({ onBack, backLabel }: { onBack(): void; backLabel: string })
                   <th scope="col">Class</th>
                   <th scope="col">Stage</th>
                   <th scope="col">Words viewed</th>
-                  <th scope="col">Recall first / latest</th>
+                  <th scope="col">
+                    <abbr title={WORD_COL_HELP.first}>First Attempt</abbr>
+                  </th>
+                  <th scope="col">
+                    <abbr title={WORD_COL_HELP.unaided}>Unaided</abbr>
+                  </th>
+                  <th scope="col">
+                    <abbr title={WORD_COL_HELP.latest}>Latest</abbr>
+                  </th>
+                  <th scope="col">
+                    <abbr title={WORD_COL_HELP.status}>Support Status</abbr>
+                  </th>
                   <th scope="col">Sentences first / latest</th>
                   <th scope="col">Hints</th>
                   <th scope="col">Customer</th>
@@ -270,6 +282,26 @@ function Dashboard({ onBack, backLabel }: { onBack(): void; backLabel: string })
               </tbody>
             </table>
           </div>
+        )}
+        {all.length > 0 && (
+          <dl className="dim-legend small" data-testid="word-columns-help">
+            <div>
+              <dt>First Attempt</dt>
+              <dd>{WORD_COL_HELP.first}</dd>
+            </div>
+            <div>
+              <dt>Unaided</dt>
+              <dd>{WORD_COL_HELP.unaided}</dd>
+            </div>
+            <div>
+              <dt>Latest</dt>
+              <dd>{WORD_COL_HELP.latest}</dd>
+            </div>
+            <div>
+              <dt>Support Status</dt>
+              <dd>{WORD_COL_HELP.status}</dd>
+            </div>
+          </dl>
         )}
       </section>
 
@@ -334,6 +366,19 @@ function Select({ id, label, value, onChange, options }: { id: string; label: st
 
 const tick = (b: boolean) => (b ? '✓' : '—');
 
+/** What each word column counts (unit: the 10 target words; never the 15 practice items). */
+const WORD_COL_HELP = {
+  first: 'Right on the first submission for each word (a hint before it is allowed).',
+  unaided: 'Right on the first submission with no hint and no model. Unknown help history is never counted as 0.',
+  latest: 'Right on the most recent submission for each word.',
+  status: 'Provisional, from the Unaided result over all 10 words. For planning practice only: not a grade, not a CEFR level.',
+} as const;
+/** "9/10", or the count over the words attempted so far with what is missing. */
+function wordCount(n: number, r: LearnerReport) {
+  const missing = r.retrieval.words - r.retrieval.attempted;
+  return missing > 0 ? `${n}/${r.retrieval.attempted} · ${missing} not attempted` : `${n}/${r.retrieval.words}`;
+}
+
 function Row({ l, label, onOpen, selected }: { l: D.TeacherLearner; label: string; onOpen(): void; selected: boolean }) {
   const r = l.report;
   const status = D.speakingStatus(l);
@@ -353,9 +398,10 @@ function Row({ l, label, onOpen, selected }: { l: D.TeacherLearner; label: strin
         {r.progress.mapCompleted ? ' ✓' : ''}
       </td>
       <td>{r.words.viewed}/10</td>
-      <td>
-        {r.retrieval.firstCorrect}/{r.retrieval.attempted} · {r.retrieval.latestCorrect}/{r.retrieval.attempted}
-      </td>
+      <td data-testid="first-cell">{wordCount(r.retrieval.firstCorrect, r)}</td>
+      <td data-testid="unaided-cell">{unaidedText(supportOf(r))}</td>
+      <td data-testid="latest-cell">{wordCount(r.retrieval.latestCorrect, r)}</td>
+      <td data-testid="support-status-cell">{SUPPORT_LABEL[supportOf(r).status]}</td>
       <td>
         {r.build.firstCorrect}/{r.build.attempted} · {r.build.latestCorrect}/{r.build.attempted}
       </td>
@@ -596,7 +642,8 @@ function ClassPrint({ rows, label }: { rows: D.TeacherLearner[]; label: (l: D.Te
             <th scope="col">Learner</th>
             <th scope="col">Class</th>
             <th scope="col">Stage</th>
-            <th scope="col">Recall f/l</th>
+            <th scope="col">Words first · unaided · latest</th>
+            <th scope="col">Support Status</th>
             <th scope="col">Sentences f/l</th>
             <th scope="col">Roles C/V</th>
             <th scope="col">Transfer</th>
@@ -613,8 +660,9 @@ function ClassPrint({ rows, label }: { rows: D.TeacherLearner[]; label: (l: D.Te
                 <td>{l.classCode ?? '—'}</td>
                 <td>{STAGE_META[r.progress.currentStage].label}</td>
                 <td>
-                  {r.retrieval.firstCorrect}/{r.retrieval.latestCorrect}
+                  {wordCount(r.retrieval.firstCorrect, r)} · {unaidedText(supportOf(r))} · {wordCount(r.retrieval.latestCorrect, r)}
                 </td>
+                <td>{SUPPORT_LABEL[supportOf(r).status]}</td>
                 <td>
                   {r.build.firstCorrect}/{r.build.latestCorrect}
                 </td>

@@ -79,7 +79,8 @@ describe('talk card and evidence', () => {
   it('words used come only from the steps done', () => {
     const steps = T.talkCard(plan({ food: 'fried-chicken', drink: 'bottled-water', soldOut: 'nothing' }));
     expect(T.wordsUsed(steps, ['order-food', 'ask-price'])).toEqual(['W05', 'W10']);
-    expect(T.wordsUsed(steps, ['greet', 'order-drink', 'pay-thank'])).toEqual(['W01', 'W04', 'W09']);
+    // STEP 01 (D6): pay-thank credits nothing: "change" is in the partner's line only.
+    expect(T.wordsUsed(steps, ['greet', 'order-drink', 'pay-thank'])).toEqual(['W01', 'W04']);
   });
 });
 

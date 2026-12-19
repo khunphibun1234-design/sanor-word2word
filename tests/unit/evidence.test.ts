@@ -12,9 +12,10 @@ class MemoryStore implements KeyValueStore {
 const ctx = { sessionId: '0b9f6a3e-1c2d-4e5f-8a9b-0c1d2e3f4a5b', learnerId: '6f1c2a54-3b0e-4f5e-9c8a-1d2e3f4a5b6c', appVersion: '0.9.0', contentVersion: 'map01-c0.2' };
 
 describe('evidence recorder', () => {
-  it('covers every event name in spec §3.4 (36 names) plus 4 Phase 08 speaking/report names and 1 Phase 09 pairing name, no duplicates', () => {
-    expect(EVIDENCE_EVENT_NAMES).toHaveLength(41);
-    expect(new Set(EVIDENCE_EVENT_NAMES).size).toBe(41);
+  it('covers every event name in spec §3.4 (36 names) plus 4 Phase 08 speaking/report names, 1 Phase 09 pairing name and 1 STEP 01.1 mission-history name, no duplicates', () => {
+    expect(EVIDENCE_EVENT_NAMES).toHaveLength(42);
+    expect(new Set(EVIDENCE_EVENT_NAMES).size).toBe(42);
+    expect(EVIDENCE_EVENT_NAMES).toContain('mission_attempt_archived');
   });
   it('writes the full §14 envelope and persists it under its own key', () => {
     const store = new MemoryStore();

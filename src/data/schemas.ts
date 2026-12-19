@@ -14,7 +14,7 @@ import { TRANSACTION_FAILURES } from '../learning/mission/transaction';
 import { CONSENT_STATUSES, EVIDENCE_MODES, MAX_EVIDENCE, PEER_CHECK_IDS, type PeerCheckId } from '../assessment/speakingEvidence';
 
 /** v2 (Phase 04): adds `encounter` and `vocabulary`. v3 (Phase 05): adds `retrieve`, `build`, `responses` and mastery dimensions. v4 (Phase 06): adds `personalise` and `pair`. v5/v6: transfer, review, speaking. v7 (Phase 09): adds `pair.link` (two-device room). */
-export const SCHEMA_VERSION = 7;
+export const SCHEMA_VERSION = 9;
 
 const isoDate = z.iso.datetime();
 
@@ -95,6 +95,7 @@ export const vocabularyProgressSchema = z.object({
   exampleViewed: z.boolean(),
   exposedAt: isoDate.nullable(),
   firstRetrievalCorrect: z.boolean().nullable(),
+  firstRetrievalUnaided: z.boolean().nullable(),
   latestRetrievalCorrect: z.boolean().nullable(),
   retrievalAttempts: z.number().int().min(0),
   sentenceUseCount: z.number().int().min(0),
@@ -235,7 +236,35 @@ export const pairLinkSchema = z.object({
   expiresAt: isoDate,
   ready: z.object({ p1: z.boolean(), p2: z.boolean() }),
 });
-export const pairStateSchema = z.object({ room: pairRoomSchema.nullable(), mission: missionStateSchema.nullable(), link: pairLinkSchema.nullable() });
+/**
+ * STEP 01.1 (schema v9): summary of a FINISHED or LEFT Lunch Mission attempt (one room). Counts and codes
+ * for the learner's own player only; the partner's hints are kept apart. No names, no free text.
+ */
+export const missionAttemptSummarySchema = z.object({
+  attemptId: z.string().min(1).max(64),
+  mode: z.enum(['local', 'realtime']),
+  learnerPlayer: playerSchema,
+  status: z.enum(['completed', 'abandoned']),
+  startedAt: isoDate.nullable(),
+  endedAt: isoDate.nullable(),
+  roundsPlayed: z.number().int().min(1).max(2),
+  roles: z.object({ customer: z.boolean(), vendor: z.boolean() }),
+  learnerTurns: z.number().int().min(0).max(40),
+  learnerTurnsUnderstood: z.number().int().min(0).max(40),
+  learnerTurnsUnaided: z.number().int().min(0).max(40),
+  learnerHints: z.number().int().min(0).max(200),
+  partnerHints: z.number().int().min(0).max(200),
+  wordsCredited: z.array(wordIdSchema).max(10),
+});
+export const pairStateSchema = z.object({
+  room: pairRoomSchema.nullable(),
+  mission: missionStateSchema.nullable(),
+  link: pairLinkSchema.nullable(),
+  /** Earlier mission attempts, oldest first (max 20; the first one is always kept). */
+  history: z.array(missionAttemptSummarySchema).max(20),
+  /** 'complete' = every attempt since this device started is here; 'earlier-attempts-unknown' = learner updated from schema ≤ 8, an attempt replaced before then cannot be recovered. */
+  historyCoverage: z.enum(['complete', 'earlier-attempts-unknown']),
+});
 
 /** Stage 7 Transfer (Phase 07). Choices are ids and numbers only. */
 const transferFunctionSchema = z.enum(TRANSFER_FUNCTIONS);
@@ -265,7 +294,7 @@ const reviewStepSchema = z.enum(REVIEW_STEPS);
 export const reviewStateSchema = z.object({
   words: z.partialRecord(
     wordIdSchema,
-    z.object({ wordId: wordIdSchema, step: reviewStepSchema.nullable(), dueOn: dayKeySchema.nullable(), lastReviewedAt: isoDate.nullable(), reviews: z.array(z.object({ step: reviewStepSchema, at: isoDate, correct: z.boolean() })) }),
+    z.object({ wordId: wordIdSchema, step: reviewStepSchema.nullable(), dueOn: dayKeySchema.nullable(), lastReviewedAt: isoDate.nullable(), reviews: z.array(z.object({ step: reviewStepSchema, at: isoDate, correct: z.boolean().nullable() })) }),
   ),
   /** The review session in progress (same shape as a retrieval set), if any. */
   session: retrieveStateSchema.nullable(),
@@ -314,5 +343,19 @@ export const appStateSchema = z.object({
   reflections: z.array(reflectionSchema).max(20),
   review: reviewStateSchema,
   speaking: speakingStateSchema,
+  /**
+   * STEP 01 (schema v8): present only on a state migrated from v7 or earlier. Says which evidence the
+   * migration re-derived from stored records and which legacy values it could not verify. Absent on a
+   * state created at v8 or later, where every value was recorded under the corrected rules.
+   */
+  evidenceAudit: z
+    .object({
+      migratedFromSchema: z.number().int().min(1),
+      migratedAt: isoDate,
+      firstUnaided: z.enum(['derived', 'partly-unknown', 'none']),
+      interactionUse: z.enum(['recomputed', 'legacy-unverified', 'none']),
+      transferUse: z.enum(['recomputed', 'legacy-unverified', 'none']),
+    })
+    .optional(),
 });
 export type AppState = z.infer<typeof appStateSchema>;

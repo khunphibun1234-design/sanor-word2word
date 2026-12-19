@@ -150,6 +150,7 @@ describe('Schema v3 → v4 migration', () => {
     if (r.kind !== 'loaded') throw new Error();
     expect(r.state.cycle.current).toBe('personalise');
     expect(r.state.personalise).toEqual({ choices: null, cardGeneratedAt: null });
-    expect(r.state.pair).toEqual({ room: null, mission: null, link: null });
+    // Schema v9 (STEP 01.1): an empty mission history; nobody had reached the mission yet, so coverage is complete.
+    expect(r.state.pair).toEqual({ room: null, mission: null, link: null, history: [], historyCoverage: 'complete' });
   });
 });

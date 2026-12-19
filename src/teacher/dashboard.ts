@@ -14,7 +14,9 @@ import { z } from 'zod';
 import { CRITERION, checkScores, meetsCriterion, RUBRIC_DIMENSIONS, totalOf, type RubricError, type RubricScores } from '../assessment/rubric';
 import { EVIDENCE_MODES, type EvidenceMode } from '../assessment/speakingEvidence';
 import { STAGES, STAGE_META, type StageId } from '../learning/cycle/wordLinkLife';
-import { learnerReportSchema, type LearnerReport } from '../report/report';
+import { learnerReportSchema, supportOf, type LearnerReport } from '../report/report';
+import { SUPPORT_LABEL } from '../learning/support/supportStatus';
+import { MAP01_SUPPORT_RULE } from '../missions/map01-canteen/support';
 
 export const TEACHER_SCHEMA_VERSION = 1;
 export const MAX_LEARNERS = 200;
@@ -198,16 +200,21 @@ export function completionStatus(r: LearnerReport): CompletionStatus {
 
 export type SupportReason = 'retrieval' | 'build' | 'speaking-criterion' | 'can-do';
 export const SUPPORT_TEXT: Record<SupportReason, string> = {
-  retrieval: 'Fewer than half the words right on the first try',
+  retrieval: `Fewer than ${Math.ceil((MAP01_SUPPORT_RULE.practicePercent * MAP01_SUPPORT_RULE.totalWords) / 100)} of the ${MAP01_SUPPORT_RULE.totalWords} words right first time without help: more practice suggested (provisional)`,
   build: 'Fewer than half the sentences right on the first try',
   'speaking-criterion': `Speaking below the lesson criterion (${CRITERION.minTotal}/16, Interaction and Task ≥ ${CRITERION.minInteraction})`,
   'can-do': 'Says “Not yet” to the map Can-do statement',
 };
-/** Developer rule for "needs support" (asked at Gate 08). Uses first attempts, the teacher's rubric and the learner's own Can-do answer. */
+/**
+ * "Needs support" flags. Words (owner decision 01, STEP 01.1): a COMPLETE unaided first-attempt record
+ * below the provisional 80% threshold suggests more practice; incomplete or unknown evidence is never a
+ * flag ("Not Enough Data" is not poor performance). Sentences, the teacher's rubric and the learner's own
+ * Can-do answer: unchanged developer rules from Gate 08. A flag suggests practice; it never blocks a learner.
+ */
 export function supportReasons(l: TeacherLearner): SupportReason[] {
   const r = l.report;
   const out: SupportReason[] = [];
-  if (r.retrieval.attempted === r.retrieval.words && r.retrieval.firstCorrect * 2 < r.retrieval.words) out.push('retrieval');
+  if (supportOf(r).practiceSuggested) out.push('retrieval');
   if (r.build.attempted === r.build.tasks && r.build.firstCorrect * 2 < r.build.tasks) out.push('build');
   const a = currentAssessment(l);
   if (a && !meetsCriterion(scoresOf(a))) out.push('speaking-criterion');
@@ -292,7 +299,77 @@ export const CSV_COLUMNS = [
   'teacher_note',
   'xp_motivation_only',
   'report_generated_at',
+  // STEP 01 (report version 2). Appended so older column positions do not move.
+  // "unavailable" = the learner's file comes from an older build that did not record it.
+  'report_version',
+  'retrieval_first_unaided',
+  'retrieval_items_first_correct',
+  'retrieval_items_first_unaided',
+  'sentence_first_unaided',
+  'sentence_before_model',
+  'sentence_after_hint',
+  'sentence_after_model',
+  'hints_mission_own',
+  'hints_mission_partner',
+  'transfer_talk_card_used',
+  'pair_mode',
+  'learner_player',
+  'evidence_origin',
+  // STEP 01.1 (owner decisions 01 and 03). Appended; nothing above moves.
+  'support_status',
+  'support_rule',
+  'mission_attempts',
+  'mission_attempts_completed',
+  'mission_history_coverage',
 ] as const;
+
+/**
+ * Missing values are words, never 0: "unavailable" = not recorded by the build that made the file;
+ * "not attempted" = the learner has not done it yet (denominator 0); "unknown" = attempted, but the help
+ * history is not known (older build); "not started" = no mission yet. A real 0 is written as 0 (e.g. "0/10").
+ */
+const UNAVAILABLE = 'unavailable';
+const of = (n: number | undefined, d: number | undefined) => (n === undefined || d === undefined ? UNAVAILABLE : d === 0 ? 'not attempted' : `${n}/${d}`);
+const unaidedOf = (r: LearnerReport) =>
+  r.retrieval.firstUnaided === undefined || r.retrieval.firstUnaidedKnown === undefined
+    ? UNAVAILABLE
+    : r.retrieval.attempted === 0
+      ? 'not attempted'
+      : r.retrieval.firstUnaidedKnown === 0
+        ? 'unknown'
+        : `${r.retrieval.firstUnaided}/${r.retrieval.firstUnaidedKnown}`;
+const orNA = <T,>(v: T | undefined | null) => (v === undefined ? UNAVAILABLE : v);
+/** Where the evidence came from: recorded under the STEP 01 rules, migrated from an older build, or unknown (v1 file). */
+function originOf(r: LearnerReport): string {
+  if (r.evidenceAudit === undefined) return UNAVAILABLE;
+  if (r.evidenceAudit === null) return 'recorded';
+  const a = r.evidenceAudit;
+  return `migrated-v${a.migratedFromSchema} first-unaided:${a.firstUnaided} interaction:${a.interactionUse} transfer:${a.transferUse}`;
+}
+/** The STEP 01 cells for one report, in CSV_COLUMNS order. */
+export function evidenceCells(r: LearnerReport): (string | number | boolean | null)[] {
+  return [
+    r.reportVersion,
+    unaidedOf(r),
+    of(r.retrieval.items?.firstCorrect, r.retrieval.items?.total),
+    of(r.retrieval.items?.firstUnaided, r.retrieval.items?.total),
+    of(r.build.firstUnaided, r.build.attempted),
+    of(r.build.beforeModel, r.build.attempted),
+    of(r.build.afterHint, r.build.attempted),
+    of(r.build.afterModel, r.build.attempted),
+    r.reportVersion >= 2 ? r.hints.interact : UNAVAILABLE,
+    orNA(r.hints.interactPartner),
+    orNA(r.transfer.talkCardUsed),
+    r.pair ? (r.pair.mode ?? 'not started') : UNAVAILABLE,
+    r.pair ? (r.pair.learnerPlayer ?? 'not started') : UNAVAILABLE,
+    originOf(r),
+    SUPPORT_LABEL[supportOf(r).status],
+    r.retrieval.firstUnaided === undefined ? UNAVAILABLE : supportOf(r).ruleId,
+    r.missions ? r.missions.attempts.length : UNAVAILABLE,
+    r.missions ? r.missions.attempts.filter((a) => a.status === 'completed').length : UNAVAILABLE,
+    r.missions ? r.missions.coverage : UNAVAILABLE,
+  ];
+}
 
 function rubricCells(a: SpeakingAssessment | null): (number | null)[] {
   return a ? [a.pronunciationScore, a.vocabularyScore, a.interactionScore, a.taskAchievementScore, a.totalScore] : [null, null, null, null, null];
@@ -329,6 +406,7 @@ export function toCsv(learners: readonly TeacherLearner[], opts: { includeNames:
       l.note,
       r.motivation.xp,
       r.generatedAt,
+      ...evidenceCells(r),
     ].map(csvCell);
   });
   // Byte-order mark so spreadsheet apps read Thai text as UTF-8.

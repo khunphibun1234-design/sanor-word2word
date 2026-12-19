@@ -32,6 +32,20 @@ Each item says what is limited, why it matters, and the recommended next step. "
 | B12 | **Landscape only (owner decision, 0.11.0).** A web page cannot turn an iPhone screen, so the game asks the learner to turn the phone. If rotation lock is on, the learner must switch it off. **There is no portrait escape (owner decision, 0.12.0): WCAG 2.1 SC 1.3.4 Orientation is not met;** a learner whose device is mounted upright or who cannot turn it cannot play. | Not yet seen on a real phone: check that the notice appears upright and disappears when turned (manual checklist item 1). Landscape phones with a notch have side safe areas; the layout uses `env(safe-area-inset-left/right)`, not verified on a real device. |
 | B11 | **Accessibility checked with axe and keyboard tests only.** No screen-reader user testing (VoiceOver/TalkBack). | Recommend one session with a screen reader on a real phone. |
 
+## STEP 01 (build 0.13.0): learning-evidence limits
+
+See `SWW-STEP01-READINESS-REPORT.md` for the full list.
+
+| # | Limitation | Note |
+|---|---|---|
+| S1 | **Pair-talk and new-place word evidence is not checked speech.** "Pair talk" = the word was in a Lunch Mission line the learner said and the partner understood; "New place" = the word is in the learner's own line of a Transfer step the pair said they did. A menu-item answer (for example *noodle soup*) is linked to the word family (*noodles*). | No speech recognition (out of scope). |
+| S2 | **The guest on one device has no learner record.** Only Player 1 (the registered learner) gets word, response and hint evidence; XP stays a shared pair reward. Two registered learners on one device are not supported. | By design. |
+| S3 | **Data from builds ≤ 0.12.0** is migrated on the device (schema v8). Values the stored records cannot settle become unknown or are marked `legacy-unverified` (`evidence_origin` in the CSV). Old one-device responses may include the guest's answers; they are kept, not reported. Report files already exported (version 1) keep their old numbers. | `SWW-STEP01-MIGRATION.md`. |
+| S4 | **Hints of an earlier Retrieve round (before a replay) and of earlier review sessions are not kept.** | Counts cover the stored round/session. |
+| S5 | **Live two-phone play against the real backend was not tested in STEP 01** (host not reachable from the test machine). | Local test server with the same room rules was used. |
+| S6 | **STEP 01.1:** the support status (Highly Independent … Not Enough Data) is a provisional, formative band from owner-chosen thresholds; not validated, not CEFR, not a grade. | Thresholds in one file (`src/missions/map01-canteen/support.ts`). |
+| S7 | **STEP 01.1:** mission attempts replaced before schema 9 cannot be recovered (marked `earlier-attempts-unknown`); the teacher rubric is linked to learner and session, not to a mission attempt; a one-device mission cannot be abandoned; repeating the whole learning cycle is not supported. | Documented in `SWW-STEP01-REPLAY-VALIDATION.md`. |
+
 ## C. Fixed in Phase 10 (kept here for the version history)
 
 - Inline text buttons (for example "Change" on the Transfer plan, "Erase all teacher data", learner rows in the dashboard) were 24–26 px tall; now at least 44×44 px. The skip link was 42 px; now 44 px.

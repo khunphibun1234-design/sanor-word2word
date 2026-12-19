@@ -47,9 +47,12 @@ describe('Stage 7 unlock rules', () => {
   it('words used in understood mission turns are marked as used in interaction', async () => {
     const { app } = await atTransfer();
     const v = app.getState().data.vocabulary;
-    // noodle soup (asked), chicken and rice (chosen), spicy (checked), water (round 2), change (given)
-    for (const id of ['W03', 'W05', 'W02', 'W06', 'W04', 'W09'] as const) expect(v[id]!.interactionUseObserved, id).toBe(true);
-    for (const id of ['W01', 'W07', 'W08', 'W10'] as const) expect(v[id]!.interactionUseObserved, id).toBe(false);
+    // STEP 01 (D1/D7): only turns the device learner (Player 1) spoke count. Round 1 P1 is the
+    // Customer: noodle soup (asked), chicken and rice (chosen), spicy (T06). Round 2 P1 is the
+    // Vendor: change (given). "water" is ordered by the guest Customer in round 2, so it is the
+    // partner's word, and T07 "No, it isn't" no longer credits "spicy".
+    for (const id of ['W03', 'W05', 'W02', 'W06', 'W09'] as const) expect(v[id]!.interactionUseObserved, id).toBe(true);
+    for (const id of ['W01', 'W04', 'W07', 'W08', 'W10'] as const) expect(v[id]!.interactionUseObserved, id).toBe(false);
   });
 });
 
@@ -98,9 +101,10 @@ describe('Transfer challenge', () => {
     expect(d.transfer.evidence).toMatchObject({ mode: 'partner', talkCardUsed: true });
     expect(d.cycle.completed.transfer).toBeUndefined();
     expect(d.cycle.mapCompleted).toBe(false);
-    // Words in the steps done: menu (greet), rice (fried rice), enough (price), change (pay).
-    for (const id of ['W01', 'W02', 'W10', 'W09'] as const) expect(d.vocabulary[id]!.transferUseObserved, id).toBe(true);
-    expect(d.vocabulary.W06!.transferUseObserved).toBe(false);
+    // Words in the learner's own lines of the steps done: menu (greet), rice (fried rice), enough (price).
+    // STEP 01 (D6): "change" is only in the partner's line of pay-thank, so it is not credited.
+    for (const id of ['W01', 'W02', 'W10'] as const) expect(d.vocabulary[id]!.transferUseObserved, id).toBe(true);
+    for (const id of ['W06', 'W09'] as const) expect(d.vocabulary[id]!.transferUseObserved, id).toBe(false);
 
     expect(s.submitReflection({ cd0: 'can' }, null)).toEqual(['INCOMPLETE']);
     expect(s.submitReflection(LEVELS, 'I want to try at the market!')).toEqual([]);
@@ -199,7 +203,7 @@ describe('schema v4 → v5', () => {
     delete v4.review;
     delete v4.speaking;
     for (const v of Object.values(v4.vocabulary as Record<string, Record<string, unknown>>)) delete v.retainedAfterDelay;
-    expect(migrate(v4).schemaVersion).toBe(7);
+    expect(migrate(v4).schemaVersion).toBe(9);
     const store = new MemoryStore();
     store.setItem(STATE_KEY, JSON.stringify(v4));
     const r = loadState(store);

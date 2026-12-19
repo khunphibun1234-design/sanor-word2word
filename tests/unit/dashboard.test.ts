@@ -104,10 +104,12 @@ describe('status, needs support and filters', () => {
     const a = assess(s, uuid(1), 'first');
     expect(D.speakingStatus((a.ok ? a.state : s).learners[uuid(1)]!)).toBe('assessed');
   });
-  it('needs support: first-attempt retrieval or sentences under half, speaking below the criterion, or "Not yet" for the map Can-do', () => {
+  // STEP 01.1 owner decision 01: the words flag uses COMPLETE unaided first-attempt evidence (< 8/10 → practice suggested).
+  // A file without unaided data (version 1) or with unknown/incomplete evidence is never flagged on words.
+  it('needs support: unaided words below 80% (complete evidence only), sentences under half, speaking below the criterion, or "Not yet" for the map Can-do', () => {
     let s = fresh();
-    s = D.upsertReport(s, report(1), 'file', T0).state;
-    s = D.upsertReport(s, report(2, { retrieval: { words: 10, attempted: 10, firstCorrect: 4, latestCorrect: 9 } }), 'file', T0).state;
+    s = D.upsertReport(s, report(1, { retrieval: { words: 10, attempted: 10, firstCorrect: 8, latestCorrect: 10, firstUnaided: 8, firstUnaidedKnown: 10 } }), 'file', T0).state;
+    s = D.upsertReport(s, report(2, { retrieval: { words: 10, attempted: 10, firstCorrect: 9, latestCorrect: 9, firstUnaided: 7, firstUnaidedKnown: 10 } }), 'file', T0).state;
     s = D.upsertReport(s, report(3, { build: { tasks: 6, attempted: 6, firstCorrect: 2, latestCorrect: 6 }, reflection: { cd0: 'not-yet', cd1: 'can', cd2: 'can', cd3: 'can', cd4: 'can', cd5: 'can' } }), 'file', T0).state;
     s = D.upsertReport(s, report(4, { retrieval: { words: 10, attempted: 3, firstCorrect: 0, latestCorrect: 0 } }), 'file', T0).state; // not finished: no judgement yet
     const a = assess(s, uuid(1), 'first', { pronunciation: 4, vocabulary: 4, interaction: 1, taskAchievement: 4 });
@@ -116,11 +118,17 @@ describe('status, needs support and filters', () => {
     expect(D.supportReasons(s.learners[uuid(2)]!)).toEqual(['retrieval']);
     expect(D.supportReasons(s.learners[uuid(3)]!)).toEqual(['build', 'can-do']);
     expect(D.supportReasons(s.learners[uuid(4)]!)).toEqual([]);
+    // Version-1 file: first-try 4/10 but no unaided record → "Unavailable", not flagged.
+    s = D.upsertReport(s, report(5, { retrieval: { words: 10, attempted: 10, firstCorrect: 4, latestCorrect: 9 } }), 'file', T0).state;
+    expect(D.supportReasons(s.learners[uuid(5)]!)).toEqual([]);
+    // Unknown help history for 2 words → Not Enough Data, not flagged even at 3 unaided.
+    s = D.upsertReport(s, report(6, { retrieval: { words: 10, attempted: 10, firstCorrect: 9, latestCorrect: 9, firstUnaided: 3, firstUnaidedKnown: 8 } }), 'file', T0).state;
+    expect(D.supportReasons(s.learners[uuid(6)]!)).toEqual([]);
   });
   it('filters by class, completion, stage, needs support and missing speaking evidence', () => {
     let s = fresh();
     s = D.upsertReport(s, report(1), 'file', T0).state;
-    s = D.upsertReport(s, report(2, { progress: { currentStage: 'build', stagesCompleted: ['encounter', 'notice', 'retrieve'], mapCompleted: false }, retrieval: { words: 10, attempted: 10, firstCorrect: 3, latestCorrect: 8 } }), 'file', T0).state;
+    s = D.upsertReport(s, report(2, { progress: { currentStage: 'build', stagesCompleted: ['encounter', 'notice', 'retrieve'], mapCompleted: false }, retrieval: { words: 10, attempted: 10, firstCorrect: 3, latestCorrect: 8, firstUnaided: 3, firstUnaidedKnown: 10 } }), 'file', T0).state;
     s = D.upsertReport(s, report(3, { progress: { currentStage: 'encounter', stagesCompleted: [], mapCompleted: false } }), 'file', T0).state;
     s = D.setClass(D.setClass(s, uuid(1), 'M.2/1'), uuid(2), 'M.2/2');
     const a = assess(s, uuid(1), 'first');

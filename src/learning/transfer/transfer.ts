@@ -89,6 +89,7 @@ export interface TalkStep {
   you: string;
   /** What the partner may say back (for the partner to read). */
   partner: string | null;
+  /** Target words in the learner's OWN line (`you`) only. Words that appear only in `partner` are not listed (STEP 01). */
   words: WordId[];
 }
 
@@ -104,7 +105,7 @@ export function talkCard(d: TransferDetails): TalkStep[] {
     { fn: 'ask-detail', goal: 'Ask if it is spicy.', goalTh: 'ถามว่าเผ็ดไหม', you: 'Is it spicy?', partner: food.spicy ? 'Yes, it is.' : 'No, it isn’t.', words: ['W06'] },
     { fn: 'order-drink', goal: `Order ${drink.phrase}.`, goalTh: 'สั่งเครื่องดื่ม', you: `Can I have ${drink.phrase}, please?`, partner: 'Sure.', words: optionWords(drink) },
     { fn: 'ask-price', goal: `Ask how much it is, and if ${d.budget} baht is enough.`, goalTh: 'ถามราคา และถามว่าเงินพอไหม', you: `How much is it? Is ${d.budget} baht enough?`, partner: 'It’s ___ baht.', words: ['W10'] },
-    { fn: 'pay-thank', goal: 'Pay, get your change, and say thank you.', goalTh: 'จ่ายเงิน รับเงินทอน และขอบคุณ', you: `Here you are. ${d.budget} baht. … Thank you. Goodbye!`, partner: 'Here is your change.', words: ['W09'] },
+    { fn: 'pay-thank', goal: 'Pay, get your change, and say thank you.', goalTh: 'จ่ายเงิน รับเงินทอน และขอบคุณ', you: `Here you are. ${d.budget} baht. … Thank you. Goodbye!`, partner: 'Here is your change.', words: [] },
   );
   return steps;
 }

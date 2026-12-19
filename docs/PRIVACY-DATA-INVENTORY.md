@@ -42,6 +42,11 @@ Recordings: IndexedDB database `sanor-word2world-audio` (store `recordings`). Te
 | Recording approval (`sanor-word2world:recording-approval`: approval time, random assessor id) | The teacher's statement that the school allows recording on this device (Gate 08, option C). Without it, recording is off | own key on the device | Until the teacher switches it off or erases teacher data (the learner's erase keeps it) | Teacher Dashboard switch; Erase teacher data |
 | Teacher PIN | Keeps learners out of the scores on a shared device | **Not stored.** Only a random salt and SHA-256 hash; failed-try count and lock time | Until erased | Erase teacher data |
 | CSV / printed class list | The teacher's own export | Downloaded/printed by the teacher; nicknames only if the learner allowed it **and** the teacher ticks "include nicknames" | Controlled by the teacher | — |
+| STEP 01 additions (0.13.0): report version 2 fields and 14 CSV columns (unaided counts, before/after model, own vs partner mission hints, talk card shown, one/two devices, learner player, evidence origin); state `evidenceAudit` | Separate independent from assisted evidence and the learner's from the partner's | Same places as the report / CSV / state above | Same | Same |
+
+STEP 01.1 added `pair.history` (≤ 20 mission attempt summaries: ids, codes, counts, timestamps), `historyCoverage`, report `missions`, CSV `support_status`, `support_rule`, `mission_attempts`, `mission_attempts_completed`, `mission_history_coverage`, and the event `mission_attempt_archived` (codes and counts). "Erase my data" removes the history with the rest of the state.
+
+STEP 01 added **numbers, codes and true/false only**: no name, free text, audio or token. Event payloads gained `player`, `evidenceOwner`, `learnerPlayer`, `learnerRole` (codes).
 
 ## Two-phone pairing: data on the server (Phase 09)
 
