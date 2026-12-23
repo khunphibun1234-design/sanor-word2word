@@ -13,6 +13,7 @@
  */
 import { CLOZES, clozeFor } from '../../missions/map01-canteen/practice';
 import { WORD_IDS, word, type WordId } from '../../missions/map01-canteen/content';
+import { masterRecord } from '../../missions/map01-canteen/vocabularyMaster';
 import { hashSeed, rng, shuffle } from '../random';
 
 export const RETRIEVAL_TYPES = ['meaning-to-word', 'typed-recall', 'word-to-meaning', 'word-to-object', 'audio-to-word', 'cloze'] as const;
@@ -157,7 +158,11 @@ export function presentItem(item: RetrievalItem): ItemView {
 export const normaliseTyped = (v: string) => v.trim().toLowerCase().replace(/\s+/g, ' ').replace(/[.!?]$/, '');
 
 export function isCorrect(item: RetrievalItem, value: string): boolean {
-  if (item.type === 'typed-recall') return normaliseTyped(value) === word(item.wordId).en.toLowerCase();
+  if (item.type === 'typed-recall') {
+    // STEP 02 owner decision: approved variants from the vocabulary master are also correct (W03: "noodle").
+    const typed = normaliseTyped(value);
+    return typed === word(item.wordId).en.toLowerCase() || masterRecord(item.wordId).typedRecallVariants.includes(typed);
+  }
   return value === item.wordId;
 }
 

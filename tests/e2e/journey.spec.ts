@@ -15,7 +15,7 @@ type Item = { id: string; wordId: string; type: string; options: string[] };
 const BUILD_RIGHT: Record<string, string[]> = { B01: ['t1', 't2', 't3', 't4', 't5', 't6'], B02: ['have'], B03: ['t1', 't2', 't3', 't4', 't5'], B04: ['much'], B05: ['t1', 't2', 't3', 't4'], B06: ['P06'] };
 const BASE: Record<string, string> = {
   T01: 'A greeting',
-  T02: 'What would I like?',
+  T02: 'What would you like?', // STEP 02: corrected option text (was 'What would I like?')
   T03: 'noodle-soup',
   T04: 'sold-out',
   T05: 'chicken-rice',
@@ -26,7 +26,7 @@ const BASE: Record<string, string> = {
   T10: '30',
   T11: '50',
   T12: '20',
-  T13: 'Thank you, goodbye.',
+  T13: 'Thank you. Goodbye!', // STEP 02: same punctuation as the T13 frame
 };
 const ROUND1 = { ...BASE, T08: 'orange-juice', T10: '35', T12: '15' };
 

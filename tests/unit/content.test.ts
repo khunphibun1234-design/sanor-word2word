@@ -4,18 +4,20 @@ import { SCENE_OBJECTS } from '../../src/game3d/assets/manifest';
 import { contentSchema, MAP01_CONTENT, WORDS, wordForObject } from '../../src/missions/map01-canteen/content';
 
 describe('Map 01 content lock', () => {
-  it('has exactly the ten locked words, in order, with the locked Thai meanings and examples (spec §4.2)', () => {
-    expect(WORDS.map((w) => [w.id, w.en, w.th, w.example])).toEqual([
-      ['W01', 'menu', 'รายการอาหาร', 'Can I see the menu?'],
-      ['W02', 'rice', 'ข้าว', 'I’d like rice, please.'],
-      ['W03', 'noodles', 'ก๋วยเตี๋ยว/เส้น', 'Do you have noodles?'],
-      ['W04', 'water', 'น้ำ', 'Can I have water?'],
-      ['W05', 'chicken', 'ไก่', 'I’d like chicken and rice.'],
-      ['W06', 'spicy', 'เผ็ด', 'Is it spicy?'],
-      ['W07', 'order', 'สั่งอาหาร', 'Are you ready to order?'],
-      ['W08', 'price', 'ราคา', 'What is the price?'],
-      ['W09', 'change', 'เงินทอน', 'Here is your change.'],
-      ['W10', 'enough', 'เพียงพอ', 'Is 50 baht enough?'],
+  // STEP 02 (map01-c0.4): examples and Thai are the owner-approved SWW-DEV-002 §9 values (spec §4.2 originals are in
+  // docs/SWW-STEP02-CONTENT-CHANGELOG.md). Word IDs and words are still locked; the check is still exact.
+  it('has exactly the ten locked words, in order, with the STEP 02 Thai meanings and examples', () => {
+    expect(WORDS.map((w) => [w.id, w.en, w.th, w.example, w.exampleTh])).toEqual([
+      ['W01', 'menu', 'รายการอาหาร', 'Can I see the menu, please?', 'ขอดูเมนูหน่อยได้ไหมครับ/คะ'],
+      ['W02', 'rice', 'ข้าว', 'I’d like some rice, please.', 'ขอข้าวหน่อยครับ/ค่ะ'],
+      ['W03', 'noodles', 'เส้นก๋วยเตี๋ยวหรืออาหารประเภทเส้น', 'Do you have any noodles?', 'มีก๋วยเตี๋ยวไหมครับ/คะ'],
+      ['W04', 'water', 'น้ำดื่ม', 'Can I have a bottle of water, please?', 'ขอน้ำดื่มหนึ่งขวดได้ไหมครับ/คะ'],
+      ['W05', 'chicken', 'เนื้อไก่', 'I’d like chicken and rice, please.', 'ขอไก่กับข้าวครับ/ค่ะ'],
+      ['W06', 'spicy', 'เผ็ด', 'Is it spicy?', 'เผ็ดไหมครับ/คะ'],
+      ['W07', 'order', 'สั่งอาหาร', 'Are you ready to order?', 'พร้อมสั่งอาหารหรือยังครับ/คะ'],
+      ['W08', 'price', 'ราคา', 'What’s the price of the noodle soup?', 'ก๋วยเตี๋ยวน้ำราคาเท่าไรครับ/คะ'],
+      ['W09', 'change', 'เงินทอน', 'Here’s your change.', 'นี่เงินทอนครับ/ค่ะ'],
+      ['W10', 'enough', 'พอ, เพียงพอ', 'Do I have enough money?', 'ฉันมีเงินพอไหม'],
     ]);
   });
   it('locks the menu, prices and budget (spec §4.4)', () => {

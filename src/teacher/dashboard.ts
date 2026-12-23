@@ -16,6 +16,7 @@ import { EVIDENCE_MODES, type EvidenceMode } from '../assessment/speakingEvidenc
 import { STAGES, STAGE_META, type StageId } from '../learning/cycle/wordLinkLife';
 import { learnerReportSchema, supportOf, type LearnerReport } from '../report/report';
 import { SUPPORT_LABEL } from '../learning/support/supportStatus';
+import { itemMetrics, metricPct, metricText, reportInconsistencies } from '../report/consistency';
 import { MAP01_SUPPORT_RULE } from '../missions/map01-canteen/support';
 
 export const TEACHER_SCHEMA_VERSION = 1;
@@ -201,7 +202,7 @@ export function completionStatus(r: LearnerReport): CompletionStatus {
 export type SupportReason = 'retrieval' | 'build' | 'speaking-criterion' | 'can-do';
 export const SUPPORT_TEXT: Record<SupportReason, string> = {
   retrieval: `Fewer than ${Math.ceil((MAP01_SUPPORT_RULE.practicePercent * MAP01_SUPPORT_RULE.totalWords) / 100)} of the ${MAP01_SUPPORT_RULE.totalWords} words right first time without help: more practice suggested (provisional)`,
-  build: 'Fewer than half the sentences right on the first try',
+  build: 'Fewer than half the sentences right first time',
   'speaking-criterion': `Speaking below the lesson criterion (${CRITERION.minTotal}/16, Interaction and Task ≥ ${CRITERION.minInteraction})`,
   'can-do': 'Says “Not yet” to the map Can-do statement',
 };
@@ -321,6 +322,21 @@ export const CSV_COLUMNS = [
   'mission_attempts',
   'mission_attempts_completed',
   'mission_history_coverage',
+  // STEP 01.2 (GPT-F01, F02, F04). Appended; nothing above moves. Item accuracy is out of items ATTEMPTED,
+  // progress is attempted out of all items. Mission counts are LIFETIME (scope in mission_lifetime_scope).
+  'retrieval_items_attempted',
+  'retrieval_items_unanswered',
+  'retrieval_items_latest_correct',
+  'retrieval_items_first_accuracy_pct',
+  'retrieval_items_progress_pct',
+  'retrieval_items_status',
+  'mission_attempts_abandoned',
+  'mission_attempts_in_progress',
+  'mission_attempts_stored',
+  'mission_attempts_removed_by_retention',
+  'mission_lifetime_scope',
+  'mission_best_unaided_turns',
+  'data_consistency',
 ] as const;
 
 /**
@@ -348,11 +364,15 @@ function originOf(r: LearnerReport): string {
 }
 /** The STEP 01 cells for one report, in CSV_COLUMNS order. */
 export function evidenceCells(r: LearnerReport): (string | number | boolean | null)[] {
+  const lifetime = r.missions?.lifetime;
+  const im = itemMetrics(r.retrieval.items);
+  const issues = reportInconsistencies(r);
   return [
     r.reportVersion,
     unaidedOf(r),
-    of(r.retrieval.items?.firstCorrect, r.retrieval.items?.total),
-    of(r.retrieval.items?.firstUnaided, r.retrieval.items?.total),
+    // STEP 01.2 (GPT-F02): out of items ATTEMPTED (accuracy), not all 15 items; files without it → unavailable.
+    of(r.retrieval.items?.firstCorrect, r.retrieval.items?.attempted),
+    of(r.retrieval.items?.firstUnaided, r.retrieval.items?.attempted),
     of(r.build.firstUnaided, r.build.attempted),
     of(r.build.beforeModel, r.build.attempted),
     of(r.build.afterHint, r.build.attempted),
@@ -365,9 +385,23 @@ export function evidenceCells(r: LearnerReport): (string | number | boolean | nu
     originOf(r),
     SUPPORT_LABEL[supportOf(r).status],
     r.retrieval.firstUnaided === undefined ? UNAVAILABLE : supportOf(r).ruleId,
-    r.missions ? r.missions.attempts.length : UNAVAILABLE,
-    r.missions ? r.missions.attempts.filter((a) => a.status === 'completed').length : UNAVAILABLE,
+    // STEP 01.2 (GPT-F01): lifetime counts, never the stored window; files without them → unavailable.
+    lifetime ? lifetime.started : UNAVAILABLE,
+    lifetime ? lifetime.completed : UNAVAILABLE,
     r.missions ? r.missions.coverage : UNAVAILABLE,
+    metricText(im.completionProgress),
+    im.unansweredItems ?? UNAVAILABLE,
+    metricText(im.latestAttemptAccuracy),
+    metricPct(im.firstAttemptAccuracy),
+    metricPct(im.completionProgress),
+    im.status,
+    lifetime ? lifetime.abandoned : UNAVAILABLE,
+    lifetime ? lifetime.inProgress : UNAVAILABLE,
+    r.missions?.stored ?? UNAVAILABLE,
+    r.missions?.removedByRetention === undefined ? UNAVAILABLE : (r.missions.removedByRetention ?? 'unknown'),
+    lifetime ? lifetime.scope : UNAVAILABLE,
+    r.missions ? (r.missions.best ? r.missions.best.value : 'no completed attempt') : UNAVAILABLE,
+    issues.length ? `inconsistent: ${issues.join('; ')}` : 'consistent',
   ];
 }
 

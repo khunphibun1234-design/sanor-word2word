@@ -11,10 +11,11 @@ import { DETAIL_KEYS, TRANSFER_FUNCTIONS } from '../learning/transfer/transfer';
 import { CAN_DO_LEVELS, PARTNER_TYPES, TRANSFER_BUDGETS } from '../missions/map01-canteen/transfer';
 import { WORD_IDS } from '../missions/map01-canteen/content';
 import { TRANSACTION_FAILURES } from '../learning/mission/transaction';
+import { HISTORY_COVERAGES } from '../learning/mission/history';
 import { CONSENT_STATUSES, EVIDENCE_MODES, MAX_EVIDENCE, PEER_CHECK_IDS, type PeerCheckId } from '../assessment/speakingEvidence';
 
-/** v2 (Phase 04): adds `encounter` and `vocabulary`. v3 (Phase 05): adds `retrieve`, `build`, `responses` and mastery dimensions. v4 (Phase 06): adds `personalise` and `pair`. v5/v6: transfer, review, speaking. v7 (Phase 09): adds `pair.link` (two-device room). */
-export const SCHEMA_VERSION = 9;
+/** v2 (Phase 04): adds `encounter` and `vocabulary`. v3 (Phase 05): adds `retrieve`, `build`, `responses` and mastery dimensions. v4 (Phase 06): adds `personalise` and `pair`. v5/v6: transfer, review, speaking. v7 (Phase 09): adds `pair.link` (two-device room). v8 (STEP 01): evidence audit, unaided first answers. v9 (STEP 01.1): mission attempt history. v10 (STEP 01.2): retention-aware history coverage and `pair.historyRetired`. */
+export const SCHEMA_VERSION = 10;
 
 const isoDate = z.iso.datetime();
 
@@ -262,8 +263,24 @@ export const pairStateSchema = z.object({
   link: pairLinkSchema.nullable(),
   /** Earlier mission attempts, oldest first (max 20; the first one is always kept). */
   history: z.array(missionAttemptSummarySchema).max(20),
-  /** 'complete' = every attempt since this device started is here; 'earlier-attempts-unknown' = learner updated from schema ≤ 8, an attempt replaced before then cannot be recovered. */
-  historyCoverage: z.enum(['complete', 'earlier-attempts-unknown']),
+  /**
+   * 'complete' = every attempt since history began is stored in detail; 'truncated' = the retention cap removed some
+   * summaries (their counts are in `historyRetired`); 'earlier-attempts-unknown' = learner updated from schema ≤ 8, an
+   * attempt replaced before then cannot be recovered; 'truncated-and-earlier-attempts-unknown' = both.
+   */
+  historyCoverage: z.enum(HISTORY_COVERAGES),
+  /** STEP 01.2: lifetime totals of attempts removed by the retention cap; null = unknown (see the v9 → v10 migration). */
+  historyRetired: z
+    .object({
+      attempts: z.number().int().min(0),
+      completed: z.number().int().min(0),
+      abandoned: z.number().int().min(0),
+      learnerHints: z.number().int().min(0),
+      partnerHints: z.number().int().min(0),
+      roles: z.object({ customer: z.boolean(), vendor: z.boolean() }),
+    })
+    .refine((r) => r.completed + r.abandoned === r.attempts, 'retired completed + abandoned must equal retired attempts')
+    .nullable(),
 });
 
 /** Stage 7 Transfer (Phase 07). Choices are ids and numbers only. */

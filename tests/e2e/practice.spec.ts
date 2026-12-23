@@ -83,7 +83,7 @@ test.describe('Stage 3 Retrieve and Stage 4 Build', () => {
     await expect(page.getByTestId('check')).toBeDisabled();
     // Nothing in the page marks the right option before the learner commits.
     const item = await currentItem(page);
-    expect(await page.locator('[data-correct], [data-answer]').count()).toBe(0);
+    expect(await page.locator('[data-correct], [data-answer], [data-result]').count()).toBe(0);
     if (item.type !== 'typed-recall') await expect(page.locator('[data-choice]')).toHaveCount(4);
 
     // 1st wrong: focused clue and another try.
@@ -98,6 +98,11 @@ test.describe('Stage 3 Retrieve and Stage 4 Build', () => {
     await page.getByTestId('try-again').click();
     await answerItem(page, item, right(item));
     await expect(page.getByTestId('feedback')).toHaveAttribute('data-kind', 'correct');
+    // Owner request (2026-12-23): the right answer stands out in bold green, only after it is right.
+    if (item.type === 'typed-recall') await expect(page.getByTestId('typed-answer')).toHaveClass(/is-correct/);
+    else await expect(page.locator('[data-result="correct"]')).toHaveAttribute('data-choice', item.wordId);
+    await expect(page.locator('[data-result="correct"], .is-correct')).toHaveCount(1);
+    await expect(page.getByTestId('answer-word')).toHaveCSS('font-weight', '800');
 
     const s = await saved(page);
     const rec = s.retrieve.records[item.id];
@@ -124,7 +129,7 @@ test.describe('Stage 3 Retrieve and Stage 4 Build', () => {
     await expect(page.getByTestId('hint-text')).toContainText('I’d like ___, please.');
     await buildCurrent(page, ['t2', 't1', 't3', 't4', 't5', 't6']);
     await expect(page.getByTestId('feedback')).toHaveAttribute('data-kind', 'problem');
-    await expect(page.getByTestId('feedback')).toContainText('order');
+    await expect(page.getByTestId('feedback')).toContainText('You have all the words you need. Check the word order.');
     await page.getByTestId('try-again').click();
     await page.getByTestId('clear').click();
     await expect(page.getByTestId('answer-row').locator('[data-token]')).toHaveCount(0);
@@ -143,6 +148,35 @@ test.describe('Stage 3 Retrieve and Stage 4 Build', () => {
     expect(d.cycle.current).toBe('personalise');
     // Evidence holds ids and codes only, never the learner's name.
     expect(JSON.stringify(await events(page))).not.toContain('Ploy');
+  });
+
+  test('STEP 02.1 (CNT-077): the short B05 answer in a wrong order shows the word-order message, not missing words', async ({ page }) => {
+    await reachRetrieve(page);
+    await finishRetrieve(page);
+    await page.getByTestId('go-build').click();
+    for (;;) {
+      const id = (await page.getByTestId('build-task').getAttribute('data-task'))!;
+      if (id === 'B05') break;
+      await buildCurrent(page, BUILD_RIGHT[id]!);
+      await expect(page.getByTestId('feedback')).toHaveAttribute('data-kind', 'correct');
+      await page.getByTestId('next-task').click();
+    }
+    // "Do have you noodles?": all the tiles of the accepted short answer, wrong order.
+    await buildCurrent(page, ['t1', 't3', 't2', 't4']);
+    await expect(page.getByTestId('feedback')).toHaveAttribute('data-kind', 'problem');
+    await expect(page.getByTestId('feedback')).toContainText('You have all the words you need. Check the word order.');
+    await expect(page.getByTestId('feedback')).not.toContainText(/missing/i);
+    await page.getByTestId('try-again').click();
+    await page.getByTestId('clear').click();
+    // The second wrong attempt shows the model (feedback ladder); the problem code is still recorded.
+    await buildCurrent(page, ['t1', 't2', 't3']);
+    await expect(page.getByTestId('feedback')).toHaveAttribute('data-kind', 'model');
+    await page.getByTestId('try-again').click();
+    await expect(page.getByTestId('answer-row').locator('[data-token]')).toHaveCount(0);
+    await buildCurrent(page, BUILD_RIGHT.B05!);
+    await expect(page.getByTestId('feedback')).toHaveAttribute('data-kind', 'correct');
+    const b05 = (await named(page, 'sentence_submitted')).filter((e) => e.payload.taskId === 'B05').map((e) => [e.payload.correct, e.payload.problem]);
+    expect(b05).toEqual([[false, 'wrong-order'], [false, 'missing-words'], [true, null]]);
   });
 
   test('reload resumes the same item; replay gives a new order', async ({ page }) => {

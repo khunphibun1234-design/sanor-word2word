@@ -221,6 +221,7 @@ export function RetrievalItemView({ st, item, muted, which }: { st: R.RetrieveSt
               maxLength={20}
               value={typed}
               disabled={locked}
+              className={locked && fb?.kind === 'correct' ? 'is-correct' : undefined}
               onChange={(e) => setTyped(e.target.value)}
               data-testid="typed-answer"
             />
@@ -233,6 +234,7 @@ export function RetrievalItemView({ st, item, muted, which }: { st: R.RetrieveSt
             value={choice}
             onChange={setChoice}
             disabled={locked}
+            correctValue={locked && fb?.kind === 'correct' ? choice : null}
             columns={item.type === 'word-to-object' || item.type === 'word-to-meaning' ? 1 : 2}
           />
         )}
@@ -263,7 +265,7 @@ export function RetrievalItemView({ st, item, muted, which }: { st: R.RetrieveSt
           {fb.kind === 'correct' ? (
             <>
               <p>
-                <strong>{fb.unaided ? '✓ Right, first time!' : '✓ Right!'}</strong> “{w.en}” = <span lang="th">{w.th}</span>
+                <strong>{fb.unaided ? '✓ Right, first time!' : '✓ Right!'}</strong> <strong className="answer-word" data-testid="answer-word">“{w.en}”</strong> = <span lang="th">{w.th}</span>
               </p>
               {!fb.firstTry && <p className="small">Good effort. You kept trying.</p>}
               <button type="button" className="btn btn-primary btn-block" onClick={() => a.retrievalNext(which)} data-testid="next-item">
@@ -312,7 +314,7 @@ function RetrieveSummary({ st, stageDone, onBuild }: { st: R.RetrieveState; stag
       </header>
       <ul className="summary-list">
         <li data-testid="sum-first">
-          Right on the first try: <strong>{s.firstAttemptCorrect}</strong> of {s.items}
+          Right first time: <strong>{s.firstAttemptCorrect}</strong> of {s.items}
         </li>
         <li>
           Right after a hint or another try: <strong>{s.items - s.firstAttemptCorrect}</strong>
@@ -324,7 +326,7 @@ function RetrieveSummary({ st, stageDone, onBuild }: { st: R.RetrieveState; stag
           Practise these again later: {s.reviewWords.map((id) => word(id).en).join(', ')}
         </p>
       ) : (
-        <p className="small">You remembered every word on the first try. Next, use them in sentences.</p>
+        <p className="small">You remembered every word first time. Next, use them in sentences.</p>
       )}
       <p className="muted small">This is practice, not a test score. Words become yours when you use them in sentences and in talk.</p>
       <div className="answer-actions">

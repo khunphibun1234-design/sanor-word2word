@@ -205,7 +205,8 @@ describe('Two devices through the store', () => {
     expect(view(host.app).link).toMatchObject({ status: 'closed', closedReason: 'left' });
     host.app.getState().playOnOneDevice();
     // Schema v9: the room closed before any turn, so there is no attempt evidence to keep in the history.
-    expect(view(host.app)).toEqual({ room: null, mission: null, link: null, history: [], historyCoverage: 'complete' });
+    // Schema v10 (STEP 01.2): nothing removed by the retention cap (exact zeros).
+    expect(view(host.app)).toEqual({ room: null, mission: null, link: null, history: [], historyCoverage: 'complete', historyRetired: { attempts: 0, completed: 0, abandoned: 0, learnerHints: 0, partnerHints: 0, roles: { customer: false, vendor: false } } });
     await host.app.getState().createPairRoom();
     expect(view(host.app).room!.mode).toBe('local');
   });

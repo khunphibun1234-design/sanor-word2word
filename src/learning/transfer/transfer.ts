@@ -23,7 +23,10 @@ import {
   NOTHING_SOLD_OUT,
   PLACES,
   TRANSFER_BUDGETS,
+  askPhrase,
   itemOption,
+  requestPhrase,
+  soldOutLine,
   optionWords,
   type CanDoId,
   type CanDoLevel,
@@ -93,19 +96,23 @@ export interface TalkStep {
   words: WordId[];
 }
 
+/**
+ * STEP 02: lines are grammar-aware ("Do you have any sandwiches?", "Sorry, the noodle soup is sold out.",
+ * "Can I have a bottle of water, please?"). Steps, required functions and evidence rules are unchanged.
+ */
 export function talkCard(d: TransferDetails): TalkStep[] {
   const food = itemOption(d.food)!;
   const drink = itemOption(d.drink)!;
   const soldOut = d.soldOut === NOTHING_SOLD_OUT ? null : itemOption(d.soldOut)!;
-  const steps: TalkStep[] = [{ fn: 'greet', goal: 'Greet your partner and ask to see the menu.', goalTh: 'ทักทายและขอดูรายการอาหาร', you: 'Hello! Can I see the menu?', partner: 'Hello! Here you are.', words: ['W01'] }];
+  const steps: TalkStep[] = [{ fn: 'greet', goal: 'Greet your partner and ask to see the menu.', goalTh: 'ทักทายและขอดูรายการอาหาร', you: 'Hello! Can I see the menu, please?', partner: 'Hello! Here you are.', words: ['W01'] }];
   if (soldOut)
-    steps.push({ fn: 'ask-first', goal: `Ask for ${soldOut.phrase}. Your partner says it is sold out.`, goalTh: 'ถามหาของที่หมด แล้วคู่ของคุณบอกว่าหมด', you: `Do you have ${soldOut.phrase}?`, partner: soldOut.soldOutLine ?? `Sorry, ${soldOut.phrase} is sold out.`, words: optionWords(soldOut) });
+    steps.push({ fn: 'ask-first', goal: `Ask for ${soldOut.phrase}. Your partner says it is sold out.`, goalTh: 'ถามหาของที่หมด แล้วคู่ของคุณบอกว่าหมด', you: `Do you have ${askPhrase(soldOut)}?`, partner: soldOutLine(soldOut), words: optionWords(soldOut) });
   steps.push(
     { fn: 'order-food', goal: `Order ${food.phrase}.`, goalTh: 'สั่งอาหารของคุณ', you: `I’d like ${food.phrase}, please.`, partner: 'OK.', words: optionWords(food) },
     { fn: 'ask-detail', goal: 'Ask if it is spicy.', goalTh: 'ถามว่าเผ็ดไหม', you: 'Is it spicy?', partner: food.spicy ? 'Yes, it is.' : 'No, it isn’t.', words: ['W06'] },
-    { fn: 'order-drink', goal: `Order ${drink.phrase}.`, goalTh: 'สั่งเครื่องดื่ม', you: `Can I have ${drink.phrase}, please?`, partner: 'Sure.', words: optionWords(drink) },
+    { fn: 'order-drink', goal: `Order ${drink.phrase}.`, goalTh: 'สั่งเครื่องดื่ม', you: `Can I have ${requestPhrase(drink)}, please?`, partner: 'Sure.', words: optionWords(drink) },
     { fn: 'ask-price', goal: `Ask how much it is, and if ${d.budget} baht is enough.`, goalTh: 'ถามราคา และถามว่าเงินพอไหม', you: `How much is it? Is ${d.budget} baht enough?`, partner: 'It’s ___ baht.', words: ['W10'] },
-    { fn: 'pay-thank', goal: 'Pay, get your change, and say thank you.', goalTh: 'จ่ายเงิน รับเงินทอน และขอบคุณ', you: `Here you are. ${d.budget} baht. … Thank you. Goodbye!`, partner: 'Here is your change.', words: [] },
+    { fn: 'pay-thank', goal: 'Pay, get your change, and say thank you.', goalTh: 'จ่ายเงิน รับเงินทอน และขอบคุณ', you: `Here you are. ${d.budget} baht. … Thank you. Goodbye!`, partner: 'Here’s your change.', words: [] },
   );
   return steps;
 }

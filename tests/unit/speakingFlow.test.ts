@@ -134,7 +134,7 @@ describe('learning report (spec §20.1 report calculation)', () => {
     expect(r.roles).toEqual({ customer: true, vendor: true });
     expect(r.speaking).toEqual({ evidenceModes: [], recording: 'none', peerChecks: 0, selfConfirmed: false, lastEvidenceAt: null });
     expect(r.words.viewed).toBe(10);
-    expect(r.retrieval).toEqual({ words: 10, attempted: 10, firstCorrect: 10, latestCorrect: 10, firstUnaided: 10, firstUnaidedKnown: 10, items: { total: 15, firstCorrect: 15, firstUnaided: 15 } });
+    expect(r.retrieval).toEqual({ words: 10, attempted: 10, firstCorrect: 10, latestCorrect: 10, firstUnaided: 10, firstUnaidedKnown: 10, items: { total: 15, attempted: 15, unanswered: 0, firstCorrect: 15, firstUnaided: 15, latestCorrect: 15 } }); // STEP 01.2: item attempted/unanswered/latest
     expect(r.build).toMatchObject({ tasks: 6, attempted: 6, firstCorrect: 6, latestCorrect: 6 });
     expect(r.transfer).toMatchObject({ completed: true, partnerType: 'trusted-friend', changedCount: 3, functions: 5 });
     expect(r.reflection?.cd3).toBe('not-yet');
@@ -147,7 +147,7 @@ describe('learning report (spec §20.1 report calculation)', () => {
     // atPersonalise answers everything right; mark one word as first-wrong, latest-right.
     const data = app.getState().data;
     app.setState({ data: { ...data, vocabulary: { ...v, W04: { ...v.W04!, firstRetrievalCorrect: false, firstRetrievalUnaided: false, latestRetrievalCorrect: true } } } });
-    expect(buildReport(app.getState().data)!.retrieval).toEqual({ words: 10, attempted: 10, firstCorrect: 9, latestCorrect: 10, firstUnaided: 9, firstUnaidedKnown: 10, items: { total: 15, firstCorrect: 15, firstUnaided: 15 } });
+    expect(buildReport(app.getState().data)!.retrieval).toEqual({ words: 10, attempted: 10, firstCorrect: 9, latestCorrect: 10, firstUnaided: 9, firstUnaidedKnown: 10, items: { total: 15, attempted: 15, unanswered: 0, firstCorrect: 15, firstUnaided: 15, latestCorrect: 15 } }); // STEP 01.2: item attempted/unanswered/latest
   });
 
   it('the export file has no free text, no audio and no nickname unless the learner allows it', async () => {
@@ -196,7 +196,7 @@ describe('schema v5 → v6', () => {
     const v6 = JSON.parse(storage.getItem(STATE_KEY)!);
     const v5: Record<string, unknown> = { ...v6, schemaVersion: 5 };
     delete v5.speaking;
-    expect(migrate(v5).schemaVersion).toBe(9);
+    expect(migrate(v5).schemaVersion).toBe(10); // STEP 01.2: current schema is 10
     const store = new MemoryStore();
     store.setItem(STATE_KEY, JSON.stringify(v5));
     const r = loadState(store);

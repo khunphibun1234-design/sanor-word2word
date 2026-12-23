@@ -10,10 +10,17 @@
  * A complete classification needs, for EVERY target word, a first attempt whose help history is known.
  * Otherwise the result is 'not-enough-data' (never "poor performance"); unknown history is never counted
  * as unaided or as aided. A report from a build that did not record help at all is 'unavailable'.
+ *
+ * STEP 01.2 (GPT-F04): the counts are checked against each other first
+ * (0 ≤ unaided ≤ known ≤ attempted ≤ totalWords, unaided ≤ firstCorrect ≤ attempted). Contradictory counts
+ * give 'data-inconsistent' — never a band, never zero. Three different conditions stay apart:
+ *   missing historical information → 'unavailable' / unknown words;
+ *   incomplete learning progress   → 'not-enough-data';
+ *   invalid or contradictory data  → 'data-inconsistent'.
  */
-export const SUPPORT_STATUSES = ['highly-independent', 'independent', 'developing', 'needs-support', 'needs-more-support', 'not-enough-data', 'unavailable'] as const;
+export const SUPPORT_STATUSES = ['highly-independent', 'independent', 'developing', 'needs-support', 'needs-more-support', 'not-enough-data', 'unavailable', 'data-inconsistent'] as const;
 export type SupportStatus = (typeof SUPPORT_STATUSES)[number];
-export type BandStatus = Exclude<SupportStatus, 'not-enough-data' | 'unavailable'>;
+export type BandStatus = Exclude<SupportStatus, 'not-enough-data' | 'unavailable' | 'data-inconsistent'>;
 
 export interface SupportRule {
   ruleId: string;
@@ -27,6 +34,8 @@ export interface UnaidedEvidence {
   attempted: number;
   known: number | undefined;
   unaided: number | undefined;
+  /** Words right on the first submission (with or without help), when the source has it. */
+  firstCorrect?: number;
 }
 
 export interface SupportResult {
@@ -42,13 +51,33 @@ export interface SupportResult {
   unknown: number | null;
   /** True only for a complete classification below the practice threshold. */
   practiceSuggested: boolean;
+  /** Which constraints failed (empty unless 'data-inconsistent'). */
+  issues: string[];
+}
+
+const isCount = (n: number | undefined) => n === undefined || (Number.isInteger(n) && n >= 0);
+
+/** Cross-field checks of the word-level evidence (GPT-F04). Returns the failed constraints, empty when consistent. */
+export function evidenceIssues(e: UnaidedEvidence, totalWords: number): string[] {
+  const out: string[] = [];
+  if (![e.attempted, e.known, e.unaided, e.firstCorrect].every(isCount)) out.push('counts must be whole numbers ≥ 0');
+  if (e.attempted > totalWords) out.push('attempted > total words');
+  if (e.known !== undefined && e.known > e.attempted) out.push('known help histories > attempted');
+  if (e.unaided !== undefined && e.known !== undefined && e.unaided > e.known) out.push('unaided > known');
+  if (e.unaided !== undefined && e.known === undefined) out.push('unaided without known');
+  if (e.firstCorrect !== undefined && e.firstCorrect > e.attempted) out.push('first correct > attempted');
+  if (e.firstCorrect !== undefined && e.unaided !== undefined && e.unaided > e.firstCorrect) out.push('unaided > first correct');
+  return out;
 }
 
 export function classifySupport(e: UnaidedEvidence, rule: SupportRule): SupportResult {
+  const issues = evidenceIssues(e, rule.totalWords);
   const notAttempted = Math.max(0, rule.totalWords - e.attempted);
-  const base = { ruleId: rule.ruleId, totalWords: rule.totalWords, notAttempted };
+  const base = { ruleId: rule.ruleId, totalWords: rule.totalWords, notAttempted, issues };
+  if (issues.length) return { ...base, status: 'data-inconsistent', unaided: null, known: null, unknown: null, practiceSuggested: false };
   if (e.unaided === undefined || e.known === undefined) return { ...base, status: 'unavailable', unaided: null, known: null, unknown: null, practiceSuggested: false };
-  const unknown = Math.max(0, e.attempted - e.known);
+  // Consistent from here: known + unknown = attempted, attempted + notAttempted = totalWords.
+  const unknown = e.attempted - e.known;
   const out = { ...base, unaided: e.unaided, known: e.known, unknown };
   if (e.known < rule.totalWords) return { ...out, status: 'not-enough-data', practiceSuggested: false };
   // Integer comparison (no floating point): unaided / total ≥ minPercent / 100.
@@ -65,6 +94,7 @@ export const SUPPORT_LABEL: Record<SupportStatus, string> = {
   'needs-more-support': 'Needs More Support',
   'not-enough-data': 'Not Enough Data',
   unavailable: 'Unavailable',
+  'data-inconsistent': 'Data inconsistent — review required',
 };
 
 /**
@@ -72,6 +102,7 @@ export const SUPPORT_LABEL: Record<SupportStatus, string> = {
  * or "Unavailable". Unknown is never shown as zero.
  */
 export function unaidedText(r: SupportResult): string {
+  if (r.status === 'data-inconsistent') return 'Data inconsistent';
   if (r.unaided === null || r.known === null) return 'Unavailable';
   if (r.known === r.totalWords) return `${r.unaided}/${r.totalWords}`;
   const missing = [r.notAttempted ? `${r.notAttempted} not attempted` : '', r.unknown ? `${r.unknown} unknown` : ''].filter(Boolean).join(' · ');

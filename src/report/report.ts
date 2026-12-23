@@ -40,10 +40,10 @@ import { DIMENSIONS, dimensionsOf } from '../learning/vocabulary/exposure';
 import { dueWords, nextDueDay } from '../learning/review/scheduler';
 import { WORD_IDS } from '../missions/map01-canteen/content';
 import { learnerPlayerOf, pairModeOf } from '../evidence/ownership';
-import { currentAttemptOf, historyView } from '../learning/mission/history';
+import { currentAttemptOf, historyView, HISTORY_COVERAGES } from '../learning/mission/history';
 import { MAP01_SUPPORT_RULE } from '../missions/map01-canteen/support';
 import { classifySupport, type SupportResult } from '../learning/support/supportStatus';
-import { playerFor } from '../learning/mission/mission';
+import { reportInconsistencies } from './consistency';
 
 export const REPORT_KIND = 'sanor-word2world.learner-report';
 /** Largest export file the dashboard accepts. */
@@ -51,6 +51,12 @@ export const MAX_REPORT_BYTES = 64 * 1024;
 
 const isoDate = z.iso.datetime();
 const count = (max: number) => z.number().int().min(0).max(max);
+/**
+ * STEP 01 closure (GPT-F05): a count that accumulates over the learner's lifetime (repeated Lunch Missions and
+ * their hints, retention totals, motivation XP). It has no activity-based ceiling, so the only limit is the
+ * largest exact integer: still a non-negative, finite, whole, safe number. Never clamped or truncated.
+ */
+export const cumulativeCount = z.number().int().min(0).max(Number.MAX_SAFE_INTEGER);
 const levelSchema = z.enum(CAN_DO_LEVELS);
 const dimsSchema = z.object(Object.fromEntries(DIMENSIONS.map((d) => [d, z.boolean()])) as Record<(typeof DIMENSIONS)[number], z.ZodBoolean>).strict();
 
@@ -78,7 +84,11 @@ export const learnerReportSchema = z
         // v2
         firstUnaided: count(10).optional(),
         firstUnaidedKnown: count(10).optional(),
-        items: z.object({ total: count(60), firstCorrect: count(60), firstUnaided: count(60) }).strict().optional(),
+        // STEP 01.2 (GPT-F02): `attempted`, `unanswered` and `latestCorrect` added; files without them have no item accuracy (unavailable).
+        items: z
+          .object({ total: count(60), attempted: count(60).optional(), unanswered: count(60).optional(), firstCorrect: count(60), firstUnaided: count(60), latestCorrect: count(60).optional() })
+          .strict()
+          .optional(),
       })
       .strict(),
     build: z
@@ -94,7 +104,14 @@ export const learnerReportSchema = z
         afterModel: count(20).optional(),
       })
       .strict(),
-    hints: z.object({ retrieve: count(999), build: count(999), interact: count(999), transfer: count(999), total: count(4000), interactPartner: count(999).optional() }).strict(),
+    /**
+     * GPT-F05: `retrieve`, `build` and `transfer` are bounded by the current round's activities (retrieve ≤ 15 items +
+     * 10 review words × hint level ≤ 3; build ≤ 20 tasks × 3; transfer 0/1), so their old limit stays. `interact` and
+     * `interactPartner` are lifetime Lunch Mission totals (39 per mission at most, any number of missions) and `total`
+     * includes `interact`, so these three are cumulative. total = retrieve + build + interact + transfer (partner hints
+     * never included) is checked by `reportInconsistencies`.
+     */
+    hints: z.object({ retrieve: count(999), build: count(999), interact: cumulativeCount, transfer: count(999), total: cumulativeCount, interactPartner: cumulativeCount.optional() }).strict(),
     roles: z.object({ customer: z.boolean(), vendor: z.boolean() }).strict(),
     transfer: z.object({ completed: z.boolean(), partnerType: z.enum(PARTNER_TYPES).nullable(), changedCount: count(6), functions: count(7), talkCardUsed: z.boolean().optional() }).strict(),
     pair: z.object({ mode: z.enum(['local', 'realtime']).nullable(), learnerPlayer: z.enum(['p1', 'p2']).nullable() }).strict().optional(),
@@ -105,7 +122,7 @@ export const learnerReportSchema = z
      */
     missions: z
       .object({
-        coverage: z.enum(['complete', 'earlier-attempts-unknown']),
+        coverage: z.enum(HISTORY_COVERAGES),
         attempts: z
           .array(
             z
@@ -132,6 +149,21 @@ export const learnerReportSchema = z
         latestStartedAttemptId: z.string().max(64).nullable(),
         latestCompletedAttemptId: z.string().max(64).nullable(),
         best: z.object({ metric: z.literal('learnerTurnsUnaided'), attemptId: z.string().max(64), value: count(40) }).strict().nullable(),
+        // STEP 01.2 (GPT-F01): stored vs lifetime. Older 0.13.0 files without these show "unavailable".
+        stored: count(21).optional(),
+        removedByRetention: cumulativeCount.nullable().optional(),
+        lifetime: z
+          .object({
+            scope: z.enum(['all-attempts', 'since-history-began', 'stored-attempts-only']),
+            started: cumulativeCount,
+            completed: cumulativeCount,
+            abandoned: cumulativeCount,
+            inProgress: count(1),
+            learnerHints: cumulativeCount,
+            partnerHints: cumulativeCount,
+          })
+          .strict()
+          .optional(),
       })
       .strict()
       .optional(),
@@ -157,7 +189,8 @@ export const learnerReportSchema = z
         lastEvidenceAt: isoDate.nullable(),
       })
       .strict(),
-    motivation: z.object({ xp: count(100000), stars: count(3), badges: count(50) }).strict(),
+    // GPT-F05 related: XP grows with every repeated mission (3 per understood turn), so it is cumulative; stars (≤ 3) and badges stay bounded.
+    motivation: z.object({ xp: cumulativeCount, stars: count(3), badges: count(50) }).strict(),
   })
   .strict()
   .superRefine((r, ctx) => {
@@ -186,9 +219,11 @@ export type LearnerReport = z.infer<typeof learnerReportSchema>;
  * information are left out of `firstUnaidedKnown`. Words never attempted are
  * left out of every count (never counted as wrong).
  *
- * Per ITEM (unit: the items of the current Retrieve round, 15): first attempt
- * right, and first attempt right without help. An item not answered yet is not
- * counted as wrong.
+ * Per ITEM (unit: the items of the current Retrieve round, 15): items attempted
+ * (at least one submitted answer), unanswered, first attempt right, first attempt
+ * right without help, latest attempt right. Accuracy is out of the ATTEMPTED items;
+ * progress is attempted out of total (see `itemMetrics`). An item not answered yet
+ * is never counted as wrong.
  */
 function retrievalCounts(s: AppState) {
   let attempted = 0;
@@ -207,13 +242,18 @@ function retrievalCounts(s: AppState) {
       if (p.firstRetrievalUnaided) unaided++;
     }
   }
-  const items = { total: s.retrieve?.items.length ?? 0, firstCorrect: 0, firstUnaided: 0 };
+  const items = { total: s.retrieve?.items.length ?? 0, attempted: 0, unanswered: 0, firstCorrect: 0, firstUnaided: 0, latestCorrect: 0 };
   for (const it of s.retrieve?.items ?? []) {
-    const a0 = s.retrieve!.records[it.id]?.attempts[0];
-    if (!a0?.correct) continue;
+    const attempts = s.retrieve!.records[it.id]?.attempts ?? [];
+    if (attempts.length === 0) continue; // unanswered: never counted as wrong (GPT-F02)
+    items.attempted++;
+    if (attempts.at(-1)!.correct) items.latestCorrect++;
+    const a0 = attempts[0]!;
+    if (!a0.correct) continue;
     items.firstCorrect++;
     if (a0.hintLevel === 0 && !a0.afterModel) items.firstUnaided++;
   }
+  items.unanswered = items.total - items.attempted;
   return { words: WORD_IDS.length, attempted, firstCorrect: first, latestCorrect: latest, firstUnaided: unaided, firstUnaidedKnown: known, items };
 }
 
@@ -261,30 +301,31 @@ function buildCounts(s: AppState) {
  * level equals the number of requests for that item, task or turn.
  * - retrieve: the current Retrieve round and the current/last review session
  *   (an earlier Retrieve round replaced by "replay" is not kept in state);
- * - interact: only turns the LEARNER spoke (the speaker asks for the hint), in every
- *   mission attempt kept on the device; the other player's hints are `interactPartner`,
- *   pair-level, not in total;
+ * - interact: only turns the LEARNER spoke (the speaker asks for the hint), lifetime over
+ *   every mission attempt (see missions.lifetime.scope); the other player's hints are
+ *   `interactPartner`, pair-level, not in total;
  * - transfer: 1 if the talk card (model lines) was shown.
  */
+/** The mission history view of this state (pure; computing it again never changes a counter). */
+const missionView = (s: AppState) =>
+  historyView({ history: s.pair.history, coverage: s.pair.historyCoverage, retired: s.pair.historyRetired }, currentAttemptOf(s.pair));
+
+/** GPT-F05: adds counts and refuses a result that is no longer an exact integer (never rounds or clamps). */
+export function checkedSum(...xs: number[]): number {
+  const n = xs.reduce((a, x) => a + x, 0);
+  if (!xs.every(Number.isSafeInteger) || !Number.isSafeInteger(n)) throw new RangeError('count is not a safe integer');
+  return n;
+}
+
 function hintCounts(s: AppState) {
   const sum = (xs: { hintLevel: number }[]) => xs.reduce((n, x) => n + x.hintLevel, 0);
   const retrieve = sum(Object.values(s.retrieve?.records ?? {})) + sum(Object.values(s.review.session?.records ?? {}));
   const build = sum(Object.values(s.build?.records ?? {}));
-  const me = learnerPlayerOf(s.pair);
-  let interact = 0;
-  let interactPartner = 0;
-  for (const r of s.pair.mission?.rounds ?? [])
-    for (const t of r.turns) {
-      if (playerFor(r, t.speaker) === me) interact += t.hintLevel;
-      else interactPartner += t.hintLevel;
-    }
-  // Earlier mission attempts (STEP 01.1): their own and partner hints stay apart, as in the current one.
-  for (const h of s.pair.history) {
-    interact += h.learnerHints;
-    interactPartner += h.partnerHints;
-  }
+  // Lunch Mission (STEP 01.2): lifetime totals over every attempt (current, stored, and removed by the
+  // retention cap), own and partner hints apart. Time scope = report.missions.lifetime.scope.
+  const { learnerHints: interact, partnerHints: interactPartner } = missionView(s).lifetime;
   const transfer = s.transfer.sentencesShown ? 1 : 0;
-  return { retrieve, build, interact, transfer, total: retrieve + build + interact + transfer, interactPartner };
+  return { retrieve, build, interact, transfer, total: checkedSum(retrieve, build, interact, transfer), interactPartner };
 }
 
 function speakingSummary(sp: SpeakingState) {
@@ -306,7 +347,12 @@ function speakingSummary(sp: SpeakingState) {
  * (report page, dashboard, CSV) shows the same result. Version-1 files → 'unavailable'.
  */
 export function supportOf(r: LearnerReport): SupportResult {
-  return classifySupport({ attempted: r.retrieval.attempted, known: r.retrieval.firstUnaidedKnown, unaided: r.retrieval.firstUnaided }, MAP01_SUPPORT_RULE);
+  const res = classifySupport({ attempted: r.retrieval.attempted, known: r.retrieval.firstUnaidedKnown, unaided: r.retrieval.firstUnaided, firstCorrect: r.retrieval.firstCorrect }, MAP01_SUPPORT_RULE);
+  // STEP 01.2 (GPT-F04): a report whose numbers contradict each other anywhere gets no band (defence in depth:
+  // such files are refused on import, but a teacher device may hold one imported by an earlier build).
+  const issues = reportInconsistencies(r);
+  if (!issues.length || res.status === 'data-inconsistent') return res;
+  return { ...res, status: 'data-inconsistent', unaided: null, known: null, unknown: null, practiceSuggested: false, issues };
 }
 
 export function buildReport(s: AppState, now = new Date()): LearnerReport | null {
@@ -315,12 +361,11 @@ export function buildReport(s: AppState, now = new Date()): LearnerReport | null
   const reflection = s.reflections.at(-1)?.canDoResponses ?? null;
   // Roles this learner completed: their own player's results (p1 or p2), never the partner's.
   const me = learnerPlayerOf(s.pair);
-  // Roles this learner completed in ANY kept mission attempt (cumulative), each from the learner's own player then.
-  const missions = historyView(s.pair.history, currentAttemptOf(s.pair));
-  const roles = {
-    customer: missions.attempts.some((a) => a.roles.customer),
-    vendor: missions.attempts.some((a) => a.roles.vendor),
-  };
+  // Roles this learner completed in ANY mission attempt (lifetime, incl. attempts removed by the retention cap),
+  // each from the learner's own player then.
+  const mv = missionView(s);
+  const roles = mv.lifetime.roles;
+  const { roles: _lifetimeRoles, ...lifetime } = mv.lifetime;
   const report: LearnerReport = {
     kind: REPORT_KIND,
     reportVersion: REPORT_VERSION as 2,
@@ -345,7 +390,17 @@ export function buildReport(s: AppState, now = new Date()): LearnerReport | null
       talkCardUsed: s.transfer.evidence?.talkCardUsed ?? s.transfer.sentencesShown,
     },
     pair: { mode: pairModeOf(s.pair), learnerPlayer: me },
-    missions: { coverage: s.pair.historyCoverage, ...missions },
+    missions: {
+      coverage: mv.coverage,
+      attempts: mv.attempts,
+      firstAttemptId: mv.firstAttemptId,
+      latestStartedAttemptId: mv.latestStartedAttemptId,
+      latestCompletedAttemptId: mv.latestCompletedAttemptId,
+      best: mv.best,
+      stored: mv.stored,
+      removedByRetention: mv.removedByRetention,
+      lifetime,
+    },
     evidenceAudit: s.evidenceAudit
       ? { migratedFromSchema: s.evidenceAudit.migratedFromSchema, firstUnaided: s.evidenceAudit.firstUnaided, interactionUse: s.evidenceAudit.interactionUse, transferUse: s.evidenceAudit.transferUse }
       : null,
@@ -361,7 +416,7 @@ export function buildReport(s: AppState, now = new Date()): LearnerReport | null
   return learnerReportSchema.parse(report);
 }
 
-export type ImportError = 'TOO_LARGE' | 'NOT_JSON' | 'NOT_A_REPORT' | 'INVALID';
+export type ImportError = 'TOO_LARGE' | 'NOT_JSON' | 'NOT_A_REPORT' | 'INVALID' | 'INCONSISTENT';
 /** Read a learner's export file. Anything unexpected is refused, never partly imported. */
 export function parseReportFile(text: string): { ok: true; report: LearnerReport } | { ok: false; error: ImportError } {
   if (new Blob([text]).size > MAX_REPORT_BYTES) return { ok: false, error: 'TOO_LARGE' };
@@ -373,7 +428,10 @@ export function parseReportFile(text: string): { ok: true; report: LearnerReport
   }
   if (typeof raw !== 'object' || raw === null || (raw as { kind?: unknown }).kind !== REPORT_KIND) return { ok: false, error: 'NOT_A_REPORT' };
   const r = learnerReportSchema.safeParse(raw);
-  return r.success ? { ok: true, report: r.data } : { ok: false, error: 'INVALID' };
+  if (!r.success) return { ok: false, error: 'INVALID' };
+  // STEP 01.2 (GPT-F04): numbers that contradict each other never enter teacher analytics. The file is not changed.
+  if (reportInconsistencies(r.data).length) return { ok: false, error: 'INCONSISTENT' };
+  return { ok: true, report: r.data };
 }
 
 /** File name without personal data: the first 8 characters of the pseudonymous id and the date. */

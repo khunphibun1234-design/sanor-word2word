@@ -93,36 +93,158 @@ export function summariseAttempt(
 }
 
 /**
- * Add or replace (same attempt id: never a duplicate), oldest first. At most MAX_HISTORY are kept:
- * the very first attempt is always kept, then the newest ones.
+ * History coverage (STEP 01.2, GPT-F01). Says which attempts the stored history can account for:
+ *  - 'complete': every attempt since history began on this device is stored in detail;
+ *  - 'truncated': the retention cap removed detailed summaries; their counts live on in `RetiredTotals`;
+ *  - 'earlier-attempts-unknown': the learner updated from schema ≤ 8, an attempt replaced before then is lost;
+ *  - 'truncated-and-earlier-attempts-unknown': both.
+ * Truncated history is never called complete.
  */
-export function withAttempt<T extends MissionAttemptSummary>(history: readonly T[], s: T): T[] {
-  const i = history.findIndex((h) => h.attemptId === s.attemptId);
-  const all = i >= 0 ? history.map((h, k) => (k === i ? s : h)) : [...history, s];
-  return all.length <= MAX_HISTORY ? all : [all[0]!, ...all.slice(-(MAX_HISTORY - 1))];
+export const HISTORY_COVERAGES = ['complete', 'truncated', 'earlier-attempts-unknown', 'truncated-and-earlier-attempts-unknown'] as const;
+export type HistoryCoverage = (typeof HISTORY_COVERAGES)[number];
+export const withTruncation = (c: HistoryCoverage): HistoryCoverage =>
+  c === 'complete' || c === 'truncated' ? 'truncated' : 'truncated-and-earlier-attempts-unknown';
+export const earlierUnknown = (c: HistoryCoverage) => c === 'earlier-attempts-unknown' || c === 'truncated-and-earlier-attempts-unknown';
+
+/**
+ * Lifetime totals of attempts whose detailed summaries the retention cap removed (counts only, no ids).
+ * `null` = not known (a schema-9 history that may already have been cut by the earlier policy).
+ */
+export interface RetiredTotals {
+  attempts: number;
+  completed: number;
+  abandoned: number;
+  learnerHints: number;
+  partnerHints: number;
+  roles: { customer: boolean; vendor: boolean };
+}
+export const NO_RETIRED: RetiredTotals = { attempts: 0, completed: 0, abandoned: 0, learnerHints: 0, partnerHints: 0, roles: { customer: false, vendor: false } };
+
+/** What the device keeps about ended attempts: detailed summaries (≤ MAX_HISTORY), coverage and removed totals. */
+export interface MissionLog {
+  history: ArchivedAttempt[];
+  coverage: HistoryCoverage;
+  retired: RetiredTotals | null;
 }
 
+/** Lifetime best for the ONE defined metric: the earliest completed attempt with the highest value. */
+function bestOf(attempts: readonly MissionAttemptSummary[]): MissionAttemptSummary | null {
+  let best: MissionAttemptSummary | null = null;
+  for (const a of attempts) if (a.status === 'completed' && (!best || a.learnerTurnsUnaided > best.learnerTurnsUnaided)) best = a;
+  return best;
+}
+
+/**
+ * Retention policy (bounded storage, GPT-F01). At most MAX_HISTORY detailed summaries. Never removed:
+ * the first attempt, the latest started (newest), the latest completed, and the lifetime best. Otherwise
+ * the oldest summary goes first; its counts are added to `retired`, so lifetime counts and hint totals stay
+ * exact, and coverage becomes 'truncated'. The lifetime best can never be removed, so it never decreases:
+ * a removed attempt was not the best when it was removed, and later bests are at least as high.
+ */
+function retain(log: MissionLog): MissionLog {
+  let { history, coverage, retired } = log;
+  while (history.length > MAX_HISTORY) {
+    const keep = new Set<string>([history[0]!.attemptId, history.at(-1)!.attemptId]);
+    const lastDone = [...history].reverse().find((h) => h.status === 'completed');
+    if (lastDone) keep.add(lastDone.attemptId);
+    const best = bestOf(history);
+    if (best) keep.add(best.attemptId);
+    const i = history.findIndex((h) => !keep.has(h.attemptId));
+    const gone = history[i]!;
+    history = history.filter((_, k) => k !== i);
+    coverage = withTruncation(coverage);
+    retired = retired && {
+      attempts: retired.attempts + 1,
+      completed: retired.completed + (gone.status === 'completed' ? 1 : 0),
+      abandoned: retired.abandoned + (gone.status === 'abandoned' ? 1 : 0),
+      learnerHints: retired.learnerHints + gone.learnerHints,
+      partnerHints: retired.partnerHints + gone.partnerHints,
+      roles: { customer: retired.roles.customer || gone.roles.customer, vendor: retired.roles.vendor || gone.roles.vendor },
+    };
+  }
+  return { history, coverage, retired };
+}
+
+/**
+ * Add an ended attempt, or replace the stored one with the same id (never a duplicate, never counted twice).
+ * Attempt ids are room ids (random UUIDs), so an id never comes back after its summary was removed.
+ */
+export function archiveAttempt(log: MissionLog, s: ArchivedAttempt): MissionLog {
+  const i = log.history.findIndex((h) => h.attemptId === s.attemptId);
+  if (i >= 0) return { ...log, history: log.history.map((h, k) => (k === i ? s : h)) };
+  return retain({ ...log, history: [...log.history, s] });
+}
+
+/**
+ * Time scope of lifetime numbers:
+ *  - 'all-attempts': exact, every attempt the learner ever made on this device;
+ *  - 'since-history-began': exact since the schema-9 update; earlier attempts are unknown;
+ *  - 'stored-attempts-only': removed-attempt totals are unknown; numbers cover the stored summaries (and the current attempt).
+ */
+export type LifetimeScope = 'all-attempts' | 'since-history-began' | 'stored-attempts-only';
+
 export interface MissionHistoryView {
+  /** Detailed summaries kept (oldest first), plus the current attempt. */
   attempts: MissionAttemptSummary[];
   firstAttemptId: string | null;
   latestStartedAttemptId: string | null;
   latestCompletedAttemptId: string | null;
-  /** Best for ONE defined metric: learner turns understood first time without a hint. Never merged across attempts. */
+  /** Lifetime best for ONE defined metric: learner turns understood first time without a hint. Never merged across attempts. */
   best: { metric: 'learnerTurnsUnaided'; attemptId: string; value: number } | null;
+  coverage: HistoryCoverage;
+  /** Detailed summaries in `attempts` (incl. the current one). */
+  stored: number;
+  /** Summaries removed by the retention cap; null = unknown. */
+  removedByRetention: number | null;
+  lifetime: {
+    scope: LifetimeScope;
+    started: number;
+    completed: number;
+    abandoned: number;
+    inProgress: number;
+    learnerHints: number;
+    partnerHints: number;
+    roles: { customer: boolean; vendor: boolean };
+  };
 }
 
-/** First = oldest kept; latest started = the newest (may be in progress); latest completed = newest completed. */
-export function historyView(archived: readonly MissionAttemptSummary[], current: MissionAttemptSummary | null): MissionHistoryView {
-  const attempts: MissionAttemptSummary[] = current ? withAttempt<MissionAttemptSummary>(archived, current) : [...archived];
+const emptyLog = (archived: readonly ArchivedAttempt[]): MissionLog => ({ history: [...archived], coverage: 'complete', retired: NO_RETIRED });
+
+/**
+ * Pure view: computing it any number of times changes nothing (no counter is stored by a report).
+ * First = oldest stored (always the real first, never removed); latest started = the newest (may be in progress);
+ * latest completed = newest completed (never removed, so a run of unfinished attempts cannot hide it).
+ */
+export function historyView(log: MissionLog | readonly ArchivedAttempt[], current: MissionAttemptSummary | null): MissionHistoryView {
+  const l: MissionLog = Array.isArray(log) ? emptyLog(log as ArchivedAttempt[]) : (log as MissionLog);
+  const i = current ? l.history.findIndex((h) => h.attemptId === current.attemptId) : -1;
+  const attempts: MissionAttemptSummary[] = !current ? [...l.history] : i >= 0 ? l.history.map((h, k) => (k === i ? current : h)) : [...l.history, current];
   const completed = attempts.filter((a) => a.status === 'completed');
-  let best: MissionHistoryView['best'] = null;
-  for (const a of completed) if (!best || a.learnerTurnsUnaided > best.value) best = { metric: 'learnerTurnsUnaided', attemptId: a.attemptId, value: a.learnerTurnsUnaided };
+  const b = bestOf(attempts);
+  const r = l.retired;
+  const sum = (f: (a: MissionAttemptSummary) => number) => attempts.reduce((n, a) => n + f(a), 0);
   return {
     attempts,
     firstAttemptId: attempts[0]?.attemptId ?? null,
     latestStartedAttemptId: attempts.at(-1)?.attemptId ?? null,
     latestCompletedAttemptId: completed.at(-1)?.attemptId ?? null,
-    best,
+    best: b ? { metric: 'learnerTurnsUnaided', attemptId: b.attemptId, value: b.learnerTurnsUnaided } : null,
+    coverage: l.coverage,
+    stored: attempts.length,
+    removedByRetention: r ? r.attempts : null,
+    lifetime: {
+      scope: r === null ? 'stored-attempts-only' : earlierUnknown(l.coverage) ? 'since-history-began' : 'all-attempts',
+      started: (r?.attempts ?? 0) + attempts.length,
+      completed: (r?.completed ?? 0) + completed.length,
+      abandoned: (r?.abandoned ?? 0) + attempts.filter((a) => a.status === 'abandoned').length,
+      inProgress: attempts.filter((a) => a.status === 'in-progress').length,
+      learnerHints: (r?.learnerHints ?? 0) + sum((a) => a.learnerHints),
+      partnerHints: (r?.partnerHints ?? 0) + sum((a) => a.partnerHints),
+      roles: {
+        customer: !!r?.roles.customer || attempts.some((a) => a.roles.customer),
+        vendor: !!r?.roles.vendor || attempts.some((a) => a.roles.vendor),
+      },
+    },
   };
 }
 
@@ -152,10 +274,10 @@ export function currentAttemptOf(pair: PairLike): MissionAttemptSummary | null {
  * keep its summary. An unfinished attempt is kept as 'abandoned'; an attempt with no activity at all has no
  * evidence and is not kept.
  */
-export function archiveCurrent(history: readonly ArchivedAttempt[], pair: PairLike, now: Date): ArchivedAttempt[] {
+export function archiveCurrent(log: MissionLog, pair: PairLike, now: Date): MissionLog {
   const a = currentAttemptOf(pair);
-  if (!a) return [...history];
+  if (!a) return log;
   const touched = pair.mission!.rounds.some((r) => r.turns.some((t) => t.attempts.length > 0 || t.revealed || t.hintLevel > 0));
-  if (a.status !== 'completed' && !touched) return [...history];
-  return withAttempt<ArchivedAttempt>(history, a.status === 'completed' ? { ...a, status: 'completed' } : { ...a, status: 'abandoned', endedAt: now.toISOString() });
+  if (a.status !== 'completed' && !touched) return log;
+  return archiveAttempt(log, a.status === 'completed' ? { ...a, status: 'completed' } : { ...a, status: 'abandoned', endedAt: now.toISOString() });
 }

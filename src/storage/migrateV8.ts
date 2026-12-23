@@ -34,16 +34,36 @@ export interface EvidenceAudit {
   transferUse: AuditSource;
 }
 
-/** Unaided first answer per word from a stored round-1 Retrieve record, or null where it cannot be told. */
-export function firstUnaidedFromRetrieve(retrieve: unknown): Partial<Record<WordId, boolean>> {
+/**
+ * Unaided first answer per word from a stored round-1 Retrieve record (STEP 01.2, GPT-F03).
+ *   true  = verified: right, hint level recorded as 0, model recorded as not shown;
+ *   false = wrong, or right with a recorded hint or a recorded model;
+ *   null  = attempted, but the help record is incomplete (hint level or model flag missing): UNKNOWN.
+ *   (absent) = no first submission for the word in this record: not attempted here.
+ * Missing help metadata is never read as "no help".
+ *
+ * Supported data cannot be incomplete: every schema that stored Retrieve (v3 Phase 05 … v9) required
+ * `hintLevel` and `afterModel` on each attempt, and a state that fails the schema after migration is not
+ * loaded (it is copied to the backup key and the app starts fresh). The null branch protects hand-edited
+ * or damaged data and any future caller; see tests SWW-088…093.
+ */
+export function firstUnaidedFromRetrieve(retrieve: unknown): Partial<Record<WordId, boolean | null>> {
   const r = retrieve as { round?: number; items?: { id: string; wordId: WordId }[]; records?: Record<string, { attempts?: Attempt[] }> } | null;
-  const out: Partial<Record<WordId, boolean>> = {};
+  const out: Partial<Record<WordId, boolean | null>> = {};
   if (!r || r.round !== 1 || !Array.isArray(r.items) || !r.records) return out;
   for (const item of r.items) {
     if (item.wordId in out) continue;
     const first = r.records[item.id]?.attempts?.[0];
     if (!first) continue;
-    out[item.wordId] = first.correct === true && (first.hintLevel ?? 0) === 0 && first.afterModel !== true;
+    if (first.correct !== true) {
+      out[item.wordId] = first.correct === false ? false : null;
+      continue;
+    }
+    const hintKnown = typeof first.hintLevel === 'number';
+    const modelKnown = typeof first.afterModel === 'boolean';
+    if ((hintKnown && first.hintLevel! > 0) || (modelKnown && first.afterModel)) out[item.wordId] = false; // help recorded: aided
+    else if (hintKnown && modelKnown) out[item.wordId] = true; // both recorded as no help
+    else out[item.wordId] = null; // a help field is missing: unknown
   }
   return out;
 }

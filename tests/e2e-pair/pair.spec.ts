@@ -70,8 +70,8 @@ async function pairByCode(host: Phone, guest: Phone) {
 }
 
 const BASE: Record<string, string> = {
-  T01: 'A greeting', T02: 'What would I like?', T03: 'noodle-soup', T04: 'sold-out', T05: 'chicken-rice', T06: 'Is it spicy?', T07: 'not-spicy',
-  T08: 'bottled-water', T09: 'How much is it?', T10: '30', T11: '50', T12: '20', T13: 'Thank you, goodbye.',
+  T01: 'A greeting', T02: 'What would you like?', T03: 'noodle-soup', T04: 'sold-out', T05: 'chicken-rice', T06: 'Is it spicy?', T07: 'not-spicy',
+  T08: 'bottled-water', T09: 'How much is it?', T10: '30', T11: '50', T12: '20', T13: 'Thank you. Goodbye!', // STEP 02: T02/T13 option text corrected (was 'What would I like?' / 'Thank you, goodbye.')
 };
 /** Round 1: the host's personal card (orange juice): 25 + 10 = 35, paid 50, change 15. Round 2: the default card. */
 const ROUND1 = { ...BASE, T08: 'orange-juice', T10: '35', T12: '15' };
