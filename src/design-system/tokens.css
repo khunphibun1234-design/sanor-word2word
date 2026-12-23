@@ -12,6 +12,7 @@
   --gold: #f4ba45;
   --cream: #fffaf0;
   --mint: #dff6ed;
+  --correct: #11713a; /* right-answer text: ≥ 4.5:1 on surface and mint */
   --orange: #ee7b45;
   --red: #d95858;
   --ink: #102b2a;
@@ -64,6 +65,7 @@
 
 /* High contrast mode (spec §16) */
 :root[data-contrast='high'] {
+  --correct: #0a4a25;
   --emerald: #05524a;
   --emerald-deep: #002c27;
   --ink-soft: #102b2a;

@@ -83,7 +83,7 @@ test.describe('Stage 3 Retrieve and Stage 4 Build', () => {
     await expect(page.getByTestId('check')).toBeDisabled();
     // Nothing in the page marks the right option before the learner commits.
     const item = await currentItem(page);
-    expect(await page.locator('[data-correct], [data-answer]').count()).toBe(0);
+    expect(await page.locator('[data-correct], [data-answer], [data-result]').count()).toBe(0);
     if (item.type !== 'typed-recall') await expect(page.locator('[data-choice]')).toHaveCount(4);
 
     // 1st wrong: focused clue and another try.
@@ -98,6 +98,11 @@ test.describe('Stage 3 Retrieve and Stage 4 Build', () => {
     await page.getByTestId('try-again').click();
     await answerItem(page, item, right(item));
     await expect(page.getByTestId('feedback')).toHaveAttribute('data-kind', 'correct');
+    // Owner request (2026-12-23): the right answer stands out in bold green, only after it is right.
+    if (item.type === 'typed-recall') await expect(page.getByTestId('typed-answer')).toHaveClass(/is-correct/);
+    else await expect(page.locator('[data-result="correct"]')).toHaveAttribute('data-choice', item.wordId);
+    await expect(page.locator('[data-result="correct"], .is-correct')).toHaveCount(1);
+    await expect(page.getByTestId('answer-word')).toHaveCSS('font-weight', '800');
 
     const s = await saved(page);
     const rec = s.retrieve.records[item.id];

@@ -1889,6 +1889,34 @@ dialog.sheet-dialog::backdrop {
   font: inherit;
   font-size: var(--fs-lg);
 }
+/* A right answer stands out: bold green word (owner request, 2026-12-23). Shown only after a correct answer. */
+.typed input.is-correct,
+.typed input.is-correct:disabled {
+  border-color: var(--correct);
+  background: var(--mint);
+  color: var(--correct);
+  -webkit-text-fill-color: var(--correct);
+  opacity: 1;
+  font-weight: 800;
+}
+.opts[disabled] .opt[data-result='correct'] .opt-body {
+  opacity: 1;
+  border-color: var(--correct);
+  background: var(--mint);
+  box-shadow: inset 0 0 0 2px var(--correct);
+  color: var(--correct);
+  font-weight: 800;
+}
+.opt[data-result='correct'] .opt-body::after {
+  content: '✓';
+  margin-left: auto;
+  padding-left: var(--s2);
+  font-weight: 800;
+}
+.answer-word {
+  color: var(--correct);
+  font-weight: 800;
+}
 .hint-box {
   display: block;
   padding: var(--s2) var(--s3);
